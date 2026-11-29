@@ -241,6 +241,7 @@ function M.create(layout, options)
     view.confirm = nil
     view.kbRecording = nil
     view.openCursor = nil  -- the cursor theme list (ui/cursor.luau) is a dropdown: it closes with the page
+    view.openCurve = nil  -- so is the curve grid (ui/curvepick.luau)
     dropProvisional()
     if not keepNotices then notices = {} end
   end

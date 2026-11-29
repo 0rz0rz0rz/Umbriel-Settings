@@ -43,6 +43,15 @@ function M.parseNumber(text)
 end
 
 -- A value as the UI shows it (choice labels, locale numbers, "not set").
+-- Readable label of `value` among `values` (meta `value_labels`, `key_choice_labels`), else the value itself.
+function M.label(values, labels, value)
+  local text = tostring(value)
+  for i, item in ipairs(values or {}) do
+    if item == text then return (labels and labels[i]) or text end
+  end
+  return text
+end
+
 function M.value(field, value)
   if value == nil then return "not set" end
   local kind = field.kind
@@ -55,12 +64,18 @@ function M.value(field, value)
     if kind == "table" then
       local parts = {}
       for _, key in ipairs(field.keys or {}) do
-        if value[key] ~= nil then table.insert(parts, key .. " " .. M.number(value[key])) end
+        local item = value[key]
+        if item ~= nil then
+          local choices = field.key_choices and field.key_choices[key]
+          local text = type(item) == "number" and M.number(item)
+            or M.label(choices, field.key_choice_labels and field.key_choice_labels[key], item)
+          table.insert(parts, key .. " " .. text)
+        end
       end
       return table.concat(parts, ", ")
     end
     local parts = {}
-    for _, item in ipairs(value) do table.insert(parts, tostring(item)) end
+    for _, item in ipairs(value) do table.insert(parts, M.label(field.values, field.value_labels, item)) end
     return #parts > 0 and table.concat(parts, ", ") or "empty"
   end
   local text = tostring(value)

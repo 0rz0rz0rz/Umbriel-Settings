@@ -16,7 +16,8 @@ same core and interface code, so they look and behave alike; the app adds a side
   devices and environment variables.
 - **Search** (Ctrl+F) over setting names, help text, config keys (`border_width`), rule names and shortcuts.
 - **Clear rows**: control, default value (“Default 2”), ⓘ help with the config key (and a button to copy it) and
-  ↶ undo. Like Noctalia's settings, a key that differs from the default shows an **Override** badge, and
+  ↶ undo. The help explains every option value and table key (such as each anchor of a window rule's floating
+  position), and settings with a fixed set of values use dropdowns or toggle chips instead of text boxes. Like Noctalia's settings, a key that differs from the default shows an **Override** badge, and
   **Reset** (click twice to confirm) removes the key so Umbriel's default applies. Units sit next to the number,
   special values such as “Automatic” (-1) have their own switch, and a ↻ glyph marks settings that need an
   Umbriel restart. **Only customized** hides settings at their default; a filter box narrows a page to the
@@ -57,8 +58,10 @@ same core and interface code, so they look and behave alike; the app adds a side
   rules) fill a rule's match with an exact pattern such as `^org\.gajim\.Gajim$`, optionally with the
   window's title; the list updates as windows open and close. **Use the focused window** takes the app id of
   the focused window (in the app: the one you switch to within 3 seconds).
-- **Names instead of typing**: an animation's Curve offers your own named Bézier and spring curves next to
-  the built-in ones, effect settings offer your effect presets and pools, and output settings (X11 primary
+- **Names instead of typing**: an animation's Curve opens a grid with a small graph per curve, your own named
+  Bézier and spring curves first, then all of Umbriel's built-in ones (the Animation curves page shows each curve, Umbriel's 37 built-in ones too, as a small graph and plays it
+  (click the graph) next to Umbriel's easeout with a sliding dot and a growing square, optionally in slow motion, adds ready-made examples with one
+  click, and takes values without brackets: `0.05, 0.9, 0.1, 1` or `1.0, 900` for damping and stiffness), effect settings offer your effect presets and pools, and output settings (X11 primary
   output, tablet/touch mapping, a rule's output) offer your configured and connected outputs, all still with
   **Custom…**. Curves, presets and pools from your include files count too. **Browse…** (a file browser of its
   own, the same in the app and the panel) picks the files for includes, effect shaders (relative to the config

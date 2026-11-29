@@ -37,7 +37,7 @@ python tools/sync_plugin_core.py     # after editing python/umbriel_core (--chec
 python python/umbriel-settings.py [config.toml]   # --config --no-validate --no-rebuild --check-schema --version
 ```
 
-Checks: `core` = sync + `tests/test_core*.py`; `plugin` = `noctalia-plugin/tests` (incl. 25 ms CPU budget) + `luac -p` + `luau-compile --null` + `noctalia plugins lint` + community validator (`tools/validate_plugin.py`: `$NOCTALIA_VALIDATOR` or Noctalia's local official source; CI pins it, with `langdetect`); `host` = other `tests/` (lupa, bridge, web render, icon); `schema` = `--check-schema` (0 unsupported, 0 stale); `lint` = ruff + shellcheck. CI runs `lint` once and `core plugin host` on 3.11/3.12/3.13.
+Checks: `core` = sync + `tests/test_core*.py`; `plugin` = `noctalia-plugin/tests` (incl. 25 ms CPU budget) + `luac -p` + `luau-compile --null` + `noctalia plugins lint` + community validator (`tools/validate_plugin.py`: `$NOCTALIA_VALIDATOR` or Noctalia's local official source; CI pins it, with `langdetect`); `host` = other `tests/` (lupa, bridge, web render, icon); `schema` = `--check-schema` (0 unsupported, 0 stale, 0 values without help); `lint` = ruff + shellcheck. CI runs `lint` once and `core plugin host` on 3.11/3.12/3.13.
 
 ## Verify (smallest set)
 

@@ -161,6 +161,117 @@ class HelpCoverageTests(unittest.TestCase):
         self.assertNotIn("color", input_general["help"])
 
 
+def schema_fields():
+    """(schema path, field) for every page and entry-editor field, as meta describes them."""
+    from umbriel_core import entry_ops
+    for groups in fields.TABS.values():
+        for _, group_fields in groups:
+            for field in group_fields:
+                yield ".".join(field.path), field
+    for eid, (_, _, _, _, groups, _) in entry_ops.ENTRY_EDITORS.items():
+        prefix = entry_ops.schema_prefix(eid)
+        for _, group_fields in groups:
+            for field in group_fields:
+                yield f"{prefix}.{'.'.join(field.path)}", field
+
+
+class DetailedHelpTests(unittest.TestCase):
+    def test_every_setting_has_its_own_help(self):
+        """No setting falls back to the generic "Set the x used by y." line."""
+        from umbriel_core.help_paths import PATH_HELP
+        generic = [path for path, field in schema_fields()
+                   if path not in PATH_HELP and field.label not in FIELD_HELP
+                   and not field.label.startswith("Match ") and field.path != ("input", "cursor", "theme")]
+        self.assertEqual(generic, [])
+
+    def test_help_paths_name_existing_settings(self):
+        from umbriel_core.help_paths import PATH_HELP
+        from umbriel_core.help_values import KEY_HELP, VALUE_HELP
+        known = dict(schema_fields())
+        sub_keys = {f"{path}.{key}" for path, field in known.items() if field.kind == "table"
+                    for key in field.extra}
+        self.assertEqual(sorted(set(PATH_HELP) - set(known)), [])
+        self.assertEqual(sorted(set(VALUE_HELP) - set(known) - sub_keys), [])
+        self.assertEqual(sorted(path for path in KEY_HELP if known.get(path) is None
+                                or known[path].kind != "table"), [])
+        for path, keys in KEY_HELP.items():
+            self.assertEqual(sorted(set(keys) - set(known[path].extra)), [], path)
+
+    def test_value_help_covers_exactly_the_choices(self):
+        from umbriel_core.help_values import VALUE_HELP
+        for path, field in schema_fields():
+            if path in VALUE_HELP and field.kind in ("choice", "combo", "enumset", "list"):
+                with self.subTest(path=path):
+                    self.assertEqual(sorted(VALUE_HELP[path]), sorted(map(str, field.extra)))
+                    self.assertNotIn("Options:", setting_help_text(field, "Group", path))
+
+    def test_choice_help_lines_up_with_choices(self):
+        from umbriel_core.meta import build_meta
+        schema = {"appearance.title_bar.mode": {"type": "enum", "values": ["forced", "off", "on", "negotiated"]},
+                  "window_rule[].default_position.anchor": {"type": "enum", "values": ["center", "top_left"]}}
+        meta = build_meta(schema)["fields"]
+        mode = meta["appearance.title_bar.mode"]
+        self.assertEqual(mode["choices"], ["forced", "off", "on", "negotiated"])
+        self.assertIn("Never", mode["choice_help"][1])
+        self.assertIn("decoration negotiation", mode["search"])
+        position = meta["window_rule:default_position"]
+        self.assertEqual(position["key_labels"], ["X", "Y", "Anchor"])
+        self.assertEqual(position["key_choices"], {"anchor": ["center", "top_left"]})
+        self.assertEqual(position["key_choice_labels"]["anchor"], ["Center", "Top left"])
+        self.assertIn("Top-left corner", position["key_choice_help"]["anchor"][1])
+        self.assertIn("usable area", position["key_help"][2])
+        self.assertNotIn("key_choices", meta["output:position"])
+
+    def test_value_sets_offer_their_values(self):
+        from umbriel_core.meta import build_meta
+        meta = build_meta({})["fields"]
+        layout = meta["window_rule:match.layout"]
+        self.assertEqual((layout["kind"], layout["values"], layout["empty"]),
+                         ("enumset", ["scrolling", "dwindle", "master", "stacking"], "unset"))
+        self.assertEqual(meta["layout.new_exits_fullscreen"]["empty"], "array")  # [] = nothing exits fullscreen
+        buttons = meta["window_rule:title_bar_buttons"]
+        self.assertEqual((buttons["kind"], buttons["value_labels"]), ("list", ["Minimize", "Maximize", "Close"]))
+        self.assertNotIn("values", meta["general.autostart"])
+        # without a schema, the documented anchors still make a select
+        self.assertEqual(len(meta["window_rule:default_position"]["key_choices"]["anchor"]), 9)
+
+
+    def test_schema_check_names_values_without_help(self):
+        from umbriel_core.schema import values_without_help
+        schema = {"options": [
+            {"path": "output.<name>.vrr", "type": "enum", "values": ["disabled", "always", "fullscreen", "game"]},
+            {"path": "output.<name>.workspaces", "type": "int_or_string_array", "values": ["dynamic"]},
+            {"path": "appearance.border_width", "type": "int"},
+        ]}
+        self.assertEqual(values_without_help(schema), ["output.<name>.vrr = game"])
+
+
+class ValueSetTests(unittest.TestCase):
+    EXITS = F("New window exits fullscreen", "layout.new_exits_fullscreen", "enumset", [],
+              fields.EXITS_FULLSCREEN, True)
+    BUTTONS = F("Title bar buttons", "title_bar_buttons", "list", ["close"], fields.TITLE_BAR_BUTTONS, True)
+
+    def test_enumset_reads_a_single_name_as_a_list(self):
+        self.assertEqual(to_ui(self.EXITS, tomlkit.string("floating")), ["floating"])
+        self.assertEqual(to_ui(self.EXITS, parse_toml_value('["pinned", "tiled"]')), ["pinned", "tiled"])
+
+    def test_enumset_writes_known_values_in_set_order(self):
+        self.assertEqual(from_ui(self.EXITS, ["pinned", "tiled"]), ["tiled", "pinned"])
+        self.assertEqual(from_ui(self.EXITS, {}), [])  # Lua's empty table
+        with self.assertRaisesRegex(ValueError, "maximized is not one of"):
+            from_ui(self.EXITS, ["maximized"])
+        self.assertEqual(write("[layout]\n", self.EXITS, ["all", "floating"]),
+                         '[layout]\nnew_exits_fullscreen = ["floating", "all"]\n')
+
+    def test_a_list_of_fixed_values_keeps_its_order_but_refuses_unknown_and_repeated_values(self):
+        self.assertEqual(from_ui(self.BUTTONS, ["close", "minimize"]), ["close", "minimize"])
+        self.assertEqual(from_ui(self.BUTTONS, []), [])
+        with self.assertRaisesRegex(ValueError, "once"):
+            from_ui(self.BUTTONS, ["close", "close"])
+        with self.assertRaisesRegex(ValueError, "not one of"):
+            from_ui(self.BUTTONS, ["shade"])
+
+
 class KeybindCheckTests(unittest.TestCase):
     def test_duplicate_shortcuts_are_rejected_ignoring_case_and_spaces(self):
         keybinds.check_shortcut_conflicts(["Super+Q", "Super+W", "", "  "])
@@ -176,3 +287,47 @@ class KeybindCheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CurveValueTests(unittest.TestCase):
+    def parse(self, editor, text):
+        from umbriel_core.entry_ops import map_value_from_ui
+        return map_value_from_ui(editor, "c", text)[1].as_string()
+
+    def test_curves_need_no_brackets(self):
+        self.assertEqual(self.parse("beziers", "0.05, 0.9, 0.1, 1"), "[0.05, 0.9, 0.1, 1]")
+        self.assertEqual(self.parse("beziers", " 0.05 0.9  0.1 1 "), "[0.05, 0.9, 0.1, 1]")
+        self.assertEqual(self.parse("beziers", "[0.2, 0, 0, 1]"), "[0.2, 0, 0, 1]")
+        self.assertEqual(self.parse("springs", "1.0, 900"), "{ damping = 1.0, stiffness = 900 }")  # like spring:1,900
+        self.assertEqual(self.parse("springs", "damping = 0.5, stiffness = 200"), "{ damping = 0.5, stiffness = 200 }")
+        self.assertEqual(self.parse("springs", "{ damping = 1, stiffness = 900 }"), "{ damping = 1, stiffness = 900 }")
+
+    def test_springs_need_both_values_in_range(self):
+        for text, message in (("stiffness = 300", "need a damping"), ("1, 0", "stiffness must be"),
+                              ("damping = 1, stiffness = 9, mass = 2", "not mass"), ("9, 900", "damping must be")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, message):
+                self.parse("springs", text)
+
+    def test_curve_choices_offer_every_built_in_curve(self):
+        from umbriel_core.fields import BUILTIN_CURVES, CURVES
+        names = [name for name in CURVES if not name.startswith("spring:")]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(sorted(set(names) - BUILTIN_CURVES), [])
+        field = F("Curve", "animation.curve", "combo", "easeout", CURVES, True)
+        self.assertNotIn("Options:", setting_help_text(field, "Defaults", "animation.curve"))
+
+    def test_examples_are_valid_and_reach_meta(self):
+        from umbriel_core.fields import BUILTIN_CURVES, MAP_EXAMPLES
+        from umbriel_core.meta import build_meta
+        for editor, examples in MAP_EXAMPLES.items():
+            for name, value, _ in examples:
+                with self.subTest(name=name):
+                    self.assertEqual(self.parse(editor, value), value)
+                    normalized = name.lower().replace("_", "").replace("-", "")
+                    self.assertNotIn(normalized, BUILTIN_CURVES, "would replace Umbriel's built-in curve")
+        maps = build_meta({})["maps"]
+        self.assertEqual([e["name"] for e in maps["springs"]["examples"]], ["gentle", "crisp", "springy", "wobbly"])
+        self.assertEqual(maps["environment"]["examples"], [])
+        self.assertIn("overshoot", maps["beziers"]["builtin"])
+        self.assertEqual(maps["springs"]["builtin"], maps["beziers"]["builtin"])
+        self.assertEqual(maps["environment"]["builtin"], [])

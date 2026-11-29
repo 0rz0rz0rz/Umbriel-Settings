@@ -358,6 +358,51 @@ width.props.onChange("900")
 local sized = store.entryOps[#store.entryOps]
 assert(sized.field == "default_floating_size_px" and sized.value.width == 900 and sized.value.height == 600,
   "other parts come from the hints")
+-- a table key with a fixed set of values is a select; the ⓘ panel explains every key and value
+local anchor = find("select", function(n) return tostring(n.props.key):match("default_position:anchor:select$") end)
+assert(anchor and anchor.props.options[9] == "Center" and anchor.props.selectedIndex == 8, "unset shows the start value")
+anchor.props.onChange("3")
+local placed = store.entryOps[#store.entryOps]
+assert(placed.field == "default_position" and placed.value.anchor == "bottom_right" and placed.value.x == 0
+  and placed.value.y == 0, "picking an anchor fills x and y from the hints")
+local positionRow = "e:window_rule:1:window_rule:default_position"
+byKey(positionRow .. ":help").props.onClick()
+assert(byKey(positionRow .. ":kh-3") and H.fullScreen():find("usable area", 1, true), "key help: " .. screen())
+assert(byKey(positionRow .. ":kv-anchor-4") and H.fullScreen():find("Bottom right", 1, true), "anchor values listed")
+byKey(positionRow .. ":help").props.onClick()
+assert(not byKey(positionRow .. ":kh-3"), "the help panel closes")
+local function groupTitle(prefix)
+  for _, group in ipairs(store.meta.editors.window_rule.groups) do
+    if group.title:sub(1, #prefix) == prefix then return group.title end
+  end
+end
+-- several values of a fixed set: toggle chips, written in the set's order; all off removes the key
+clickText(groupTitle("Match"))
+local function chip(i) return byKey("e:window_rule:1:window_rule:match.layout:val-" .. i) end
+assert(chip(4) and chip(4).props.text == "Stacking" and not chip(4).props.selected, "chips for each layout")
+chip(4).props.onClick()
+chip(2).props.onClick()
+local picked = store.entryOps[#store.entryOps]
+assert(picked.field == "match.layout" and picked.value[1] == "dwindle" and picked.value[2] == "stacking",
+  "chips write the set's order")
+assert(chip(2).props.selected and chip(2).props.glyph == "check", "a picked chip shows a check")
+chip(2).props.onClick()
+chip(4).props.onClick()
+assert(store.entryOps[#store.entryOps].op == "unset", "all off unsets a match")
+-- a list of fixed values: one select per row, Add takes the next unused value
+clickText(groupTitle("Look"))
+local addButton = "e:window_rule:1:window_rule:title_bar_buttons:add-button"
+byKey(addButton).props.onClick()
+byKey(addButton).props.onClick()
+local buttons = store.entryOps[#store.entryOps]
+assert(buttons.field == "title_bar_buttons" and buttons.value[1] == "minimize" and buttons.value[2] == "maximize",
+  "Add appends unused values")
+local second = byKey("e:window_rule:1:window_rule:title_bar_buttons:item:2:select")
+assert(#second.props.options == 2 and second.props.options[1] == "Maximize", "a row offers only unused values")
+second.props.onChange("1")
+assert(store.entryOps[#store.entryOps].value[2] == "close", "a row's select changes its value")
+byKey(addButton).props.onClick()
+assert(byKey(addButton).props.enabled == false, "Add is off once every value is listed")
 -- optional booleans without a default are three-way: Any / On / Off
 clickText(store.meta.editors.window_rule.groups[1].title)
 local any = find("button", function(n) return tostring(n.props.key):match("match%.is_focused:tri:1$") end)
@@ -444,10 +489,91 @@ clickText("Windows opening")
 local function options(fid)
   return table.concat(find("select", function(n) return n.props.key == "f:" .. fid .. ":select" end).props.options, ",")
 end
-assert(options("animation.windows_in.curve"):find(",soft,Custom…$"), options("animation.windows_in.curve"))
+-- a curve setting is a grid with a graph per curve, the config's own curves first
+local curveKey = "f:animation.windows_in.curve"
+assert(not H.byKey(curveKey .. ":curve-list"), "the grid starts closed")
+H.byKey(curveKey .. ":curve").props.onClick()
+local first = H.byKey(curveKey .. ":curve-row-1")
+assert(first.children[1].props.key == curveKey .. ":curve-unset" or first.children[1].props.key == curveKey
+  .. ":curve-soft", "own curves first")
+assert(H.byKey(curveKey .. ":curve-soft:graph") and H.byKey(curveKey .. ":curve-easeoutbounce:graph") == nil
+  and H.byKey(curveKey .. ":curve-bounce:graph") and H.byKey(curveKey .. ":curve-spring:1,900:graph")
+  and H.byKey(curveKey .. ":curve-custom"), "own and built-in curves with graphs")
+H.input("^curveFilter:").props.onChange("elastic")
+assert(H.byKey(curveKey .. ":curve-elastic") and not H.byKey(curveKey .. ":curve-soft"), "filtered")
+H.byKey(curveKey .. ":curve-elastic").props.onClick()
+assert(store.value("animation.windows_in.curve") == "elastic" and not H.byKey(curveKey .. ":curve-list"),
+  "a tile picks and closes")
+H.byKey(curveKey .. ":curve").props.onClick()
+H.byKey(curveKey .. ":curve-custom").props.onClick()
+H.input("^" .. curveKey:gsub("%.", "%%.") .. ":custom:").props.onChange("spring:1,75")
+assert(store.value("animation.windows_in.curve") == "spring:1,75", "a typed curve")
 assert(options("animation.windows_in.effect") == "None,glow,Custom…", options("animation.windows_in.effect"))
 find("select", function(n) return n.props.key == "f:animation.windows_in.effect:select" end).props.onChange("1")
 assert(store.value("animation.windows_in.effect") == "glow", "picked the preset")
+-- the curves page: ready-made examples, and values edited without their brackets
+goHome()
+clickText("Animation curves")
+local function exampleAdd(i) return byKey("example-springs-" .. i .. ":add") end
+assert(exampleAdd(3) and exampleAdd(3).props.text == "Add" and H.fullScreen():find("Overshoots a little", 1, true),
+  screen())
+exampleAdd(3).props.onClick()
+local added = store.mapOps[#store.mapOps]
+assert(added.editor == "springs" and added.name == "springy" and added.value == "{ damping = 0.6, stiffness = 600 }",
+  "an example adds its curve")
+assert(exampleAdd(3).props.text == "Added" and exampleAdd(3).props.enabled == false, "an added example is off")
+assert(byKey("example-beziers-1:add").props.enabled, "the other examples stay available")
+find("button", function(n) return n.props.tooltip == "Edit" end).props.onClick()
+local curveBox = H.input("^map%-beziers%-soft:v:")
+assert(curveBox.props.value == "0.05, 0.9, 0.1, 1.0", "edited without brackets: " .. tostring(curveBox.props.value))
+assert(H.input("^add%-springs:v:").props.placeholder:find("^damping, stiffness"), "placeholder without braces")
+-- every curve has a graph; Play runs a preview on frame ticks (Umbriel's spring maths) and then stops asking
+assert(byKey("example-springs-4:graph") and byKey("map-springs-springy:graph"), "graphs for examples and own curves")
+assert(not byKey("example-springs-3:stage"), "no stage before Play")
+byKey("example-springs-3:play").props.onClick()
+assert(byKey("example-springs-3:stage") and H.fullScreen():find("Settles in 0.61 s", 1, true), "the stage names the settle time: " .. screen())
+local function side() return byKey("example-springs-3:square").props.width end
+local biggest, ticks = 0, 0
+while H.tick(16) do
+  ticks = ticks + 1
+  biggest = math.max(biggest, side())
+  assert(ticks < 200, "the preview keeps asking for frames")
+end
+assert(ticks > 30 and biggest > 40 and math.abs(side() - 40) < 0.5,
+  "springy overshoots the target size and ends on it: " .. biggest .. " / " .. side())
+byKey("example-springs-3:slow").props.onClick()
+assert(byKey("example-springs-3:slow").props.selected and H.fullScreen():find("4× slower", 1, true), "slow motion")
+byKey("example-springs-3:close").props.onClick()
+assert(not byKey("example-springs-3:stage"), "Close hides the stage")
+-- a click on a graph plays it too
+byKey("example-beziers-3:graph").props.onClick()
+assert(byKey("example-beziers-3:stage") and H.fullScreen():find("Runs for Duration: 250 ms", 1, true), screen())
+while H.tick(16) do end
+-- Umbriel's built-in curves: folded, then a tile per curve whose graph plays it; the same names as the core's
+assert(byKey("builtin-toggle") and not byKey("builtin-easeout"), "built-ins start folded")
+byKey("builtin-toggle").props.onClick()
+local curvesModule = H.loaded[H.pluginDir .. "/ui/curves.luau"]
+local luauNames = {}
+for _, group in ipairs(curvesModule.BUILTINS) do
+  for _, item in ipairs(group.items) do
+    assert(byKey("builtin-" .. item.name .. ":graph"), "tile " .. item.name)
+    table.insert(luauNames, item.name)
+    for _, alias in ipairs(item.aliases or {}) do table.insert(luauNames, alias) end
+  end
+end
+table.sort(luauNames)
+assert(table.concat(luauNames, " ") == table.concat(store.meta.maps.beziers.builtin, " "),
+  "built-in names differ from fields.BUILTIN_CURVES: " .. table.concat(luauNames, " "))
+byKey("builtin-bouncy:graph").props.onClick()
+assert(byKey("builtin-bouncy:stage") and H.fullScreen():find("Settles in", 1, true), "a built-in plays")
+while H.tick(16) do end
+byKey("builtin-toggle").props.onClick()
+assert(not byKey("builtin-bouncy:graph"), "folded again")
+-- naming your own curve like a built-in warns that it replaces Umbriel's
+H.input("^add%-springs:n:").props.onChange("Smooth")
+H.input("^add%-springs:v:").props.onChange("0.9, 90")
+byKey("add-springs").children[3].props.onClick()
+assert(H.fullScreen():find("replaces Umbriel's everywhere", 1, true), "built-in name warning: " .. screen())
 
 -- the keyboard layout picker writes layouts, aligned variants and options
 replies.xkb = function()

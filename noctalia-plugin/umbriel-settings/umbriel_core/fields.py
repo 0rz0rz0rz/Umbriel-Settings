@@ -20,9 +20,18 @@ def F(label, path, kind, default=None, extra=None, opt=False):
 
 
 # ---------------------------------------------------------------------- specs
-CURVES = ["linear", "ease", "easeout", "snappy", "bounce", "elastic", "spring:1,900"]
+# Curve choices: Umbriel's built-ins, one name per curve ("ease" is kept besides "easeout", configs use both; the
+# other aliases can be typed under Custom…), common ones first. The UI puts the config's own curves before them.
+CURVES = (["linear", "ease", "easeout", "easein", "easeinout", "snappy", "bounce", "elastic"]
+          + [f"ease{way}{kind}" for kind in ("sine", "quad", "quart") for way in ("in", "out", "inout")]
+          + ["easeinquint", "quint", "easeoutquint", "easeinoutquint"]
+          + [f"ease{way}{kind}" for kind in ("expo", "circ", "back") for way in ("in", "out", "inout")]
+          + ["easeinelastic", "easeinoutelastic", "easeinbounce", "easeinoutbounce"]
+          + ["defaultspring", "bouncy", "smooth", "stiff", "spring:1,900"])
 ON_OFF = ["on", "negotiated", "forced", "off"]
 LAYOUTS = ["scrolling", "dwindle", "master", "stacking"]
+EXITS_FULLSCREEN = ["tiled", "floating", "pinned", "all"]
+TITLE_BAR_BUTTONS = ["minimize", "maximize", "close"]
 VRR = ["disabled", "always", "fullscreen"]
 HDR = ["off", "on", "auto", "fullscreen"]
 ACCEL = ["flat", "adaptive"]
@@ -34,7 +43,7 @@ def layout_fields(p, opt=False):
         F("Mode", f"{p}.mode", "choice", "scrolling", LAYOUTS, opt),
         F("Gap", f"{p}.gap", "int", 8, (0, 500), opt),
         F("Extent presets (TOML array)", f"{p}.extent_presets", "raw", [0.333, 0.5, 0.667], None, opt),
-        F("New window exits fullscreen (TOML)", f"{p}.new_exits_fullscreen", "raw", [], None, opt),
+        F("New window exits fullscreen", f"{p}.new_exits_fullscreen", "enumset", [], EXITS_FULLSCREEN, opt),
         F("Client maximize button", f"{p}.client_maximize", "choice", "column", ["column", "edges"], opt),
     ]
 
@@ -106,7 +115,7 @@ TABS = {}
 TABS["General"] = [
     ("Session", [
         F("Autostart commands (restart)", "general.autostart", "command_list", []),
-        F("Mod key", "general.mod_key", "combo", "Super", ["Super", "Alt", "Ctrl", "Shift"], True),
+        F("Mod key", "general.mod_key", "choice", "Super", ["Super", "Alt", "Ctrl", "Shift"], True),
         F("Show keybind cheatsheet at start", "general.show_cheatsheet", "bool", True, None, True),
         F("Let activation requests focus windows", "general.focus_on_activate", "bool", False, None, True),
         F("Attach modal dialogs to parent", "general.attach_modal_dialogs", "bool", True, None, True),
@@ -169,7 +178,7 @@ TABS["Appearance"] = [
         F("Button position", "appearance.title_bar.button_position", "choice", "right", ["left", "right"], True),
         F("Button background", "appearance.title_bar.button_background", "bool", True, None, True),
         F("Button glyph", "appearance.title_bar.button_glyph", "choice", "hover", ["always", "hover", "never"], True),
-        F("Buttons (comma separated)", "appearance.title_bar.buttons", "list", ["minimize", "maximize", "close"], None, True),
+        F("Buttons", "appearance.title_bar.buttons", "list", ["minimize", "maximize", "close"], TITLE_BAR_BUTTONS, True),
         F("Button corner radius (-1 follows window)", "appearance.title_bar.button_corner_radius", "int", -1, (-1, 100), True),
         F("Button size (-1 automatic)", "appearance.title_bar.button_size", "int", -1, (-1, 128), True),
         F("Button padding (-1 automatic)", "appearance.title_bar.button_padding", "int", -1, (-1, 100), True),
@@ -395,7 +404,7 @@ WINDOW_RULE = (
      F("title (regex or [array])", "match.title", "strorlist", "", None, True),
      F("xdg_tag (regex or [array])", "match.xdg_tag", "strorlist", "", None, True),
      F("content_type", "match.content_type", "choice", "none", ["none", "photo", "video", "game"], True),
-     F("layout (name or [array])", "match.layout", "strorlist", "", None, True)]
+     F("layout", "match.layout", "enumset", None, LAYOUTS, True)]
     + [F("Match " + lbl, "match." + k, "bool", True, None, True) for lbl, k in MATCH_BOOLS]
     + [F("Open on output", "default_output", "str", "", None, True),
        F("Open on workspace (2 or \"NAME\")", "default_workspace", "raw", 1, None, True),
@@ -436,7 +445,7 @@ WINDOW_RULE = (
        F("Border width", "border_width", "int", 2, (0, 100), True),
        F("Outer border width", "outer_border_width", "int", 0, (0, 100), True),
        F("Title bar", "title_bar", "choice", "on", ON_OFF, True),
-       F("Title bar buttons (TOML array)", "title_bar_buttons", "raw", ["close"], None, True),
+       F("Title bar buttons", "title_bar_buttons", "list", ["close"], TITLE_BAR_BUTTONS, True),
        F("Corner radius", "corner_radius", "int", 10, (0, 100), True),
        F("Shadow", "shadow", "bool", True, None, True),
        F("Border effect", "border_effect", "str", "", None, True),
@@ -631,6 +640,31 @@ MAP_EDITORS = {
     "environment": ("Environment", "Environment variables", "environment", "string"),
     "beziers": ("Animation curves", "Named Bézier curves", "animation.beziers", "array"),
     "springs": ("Animation curves", "Named spring curves", "animation.springs", "table"),
+}
+
+# Curve names Umbriel knows (src/core/animation.cpp); it matches names lowercased without "_", "-" and spaces, and a
+# named curve of the config replaces the built-in one.
+BUILTIN_CURVES = frozenset(
+    "linear ease easein easeout easeinout snappy default overshoot bounce elastic defaultspring bouncy smooth stiff "
+    "quad cubic quart quint expo circ back".split()
+    + [f"ease{way}{kind}" for way in ("in", "out", "inout")
+       for kind in ("sine", "quad", "cubic", "quart", "quint", "expo", "circ", "back", "elastic", "bounce")])
+
+# Ready-made curves the Animation curves page adds with one click: (name, value as written, what it does).
+# Their names stay clear of BUILTIN_CURVES.
+MAP_EXAMPLES = {
+    "beziers": [
+        ("glide", "[0.22, 1.0, 0.36, 1.0]", "Fast start, long gentle stop."),
+        ("inOut", "[0.65, 0.0, 0.35, 1.0]", "Slow start and end, quick in the middle."),
+        ("pop", "[0.34, 1.56, 0.64, 1.0]", "Goes a little past the target, then settles back."),
+        ("quick", "[0.05, 0.9, 0.1, 1.0]", "Covers most of the way at once, then lands softly."),
+    ],
+    "springs": [
+        ("gentle", "{ damping = 1.0, stiffness = 300 }", "Slow and calm, no overshoot."),
+        ("crisp", "{ damping = 1.0, stiffness = 1200 }", "Fast, no overshoot."),
+        ("springy", "{ damping = 0.6, stiffness = 600 }", "Overshoots a little, then settles."),
+        ("wobbly", "{ damping = 0.35, stiffness = 400 }", "Springy wobble; best for small movements."),
+    ],
 }
 
 

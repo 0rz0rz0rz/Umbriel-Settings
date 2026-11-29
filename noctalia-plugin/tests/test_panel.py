@@ -76,6 +76,9 @@ class PanelHarnessTests(ConfigTestCase):
                         for i in range(300))
         text += "".join(f'\n[[workspace]]\nindex = {i + 1}\n' for i in range(60))
         text += "".join(f'\n[output.BUDGET-{i}]\nscale = 1.0\n' for i in range(50))
+        text += "\n[animation.beziers]\n" + "".join(f"budget_b{i} = [0.3, 1.4, 0.6, 1.0]\n" for i in range(60))
+        text += "\n[animation.springs]\n" + "".join(
+            f"budget_s{i} = {{ damping = 0.4, stiffness = {100 + i * 10} }}\n" for i in range(60))
         fixtures = self.fixtures(text, saved=False)
         for layout in ("panel", "app"):  # the app also redraws its sidebar with every callback
             with self.subTest(layout=layout):

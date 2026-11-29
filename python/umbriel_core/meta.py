@@ -9,8 +9,9 @@ from .actions import (
     SUBMAP_REASON,
 )
 from .cursor_themes import installed_cursor_themes
-from .fields import NAV_SECTIONS, OPACITY_SLIDERS, TABS
-from .help import CATEGORY_HELP, choice_label, group_help, setting_help_text, split_label
+from .fields import BUILTIN_CURVES, MAP_EXAMPLES, NAV_SECTIONS, OPACITY_SLIDERS, TABS
+from .help import CATEGORY_HELP, choice_label, group_help, setting_help_text, split_label, words_label
+from .help_values import KEY_HELP, VALUE_HELP
 from .keybinds import BIND_BOOL_OPTIONS
 from .schema import field_schema_option
 from .values import to_ui
@@ -95,6 +96,18 @@ def describe_field(field, category, group, schema_options, schema_path, cursor_t
         info["choices"] = [str(c) for c in choices]
         if kind == "choice":  # combo values (layouts, theme names) are names: shown as they are
             info["choice_labels"] = [choice_label(c) for c in choices]
+    value_help = VALUE_HELP.get(schema_path)
+    if choices is not None and value_help:
+        info["choice_help"] = [value_help.get(str(c), "") for c in choices]
+    if kind == "enumset" or (kind == "list" and field.extra):
+        # a fixed set of values: chips (enumset, schema order) or one select per row (list, ordered)
+        values = list(option["values"]) if option is not None and option.get("values") else list(field.extra)
+        info["values"] = [str(v) for v in values]
+        info["value_labels"] = [choice_label(v) for v in values]
+        if value_help:
+            info["value_help"] = [value_help.get(str(v), "") for v in values]
+        if kind == "enumset":  # all chips off: [] where that means "none", else the key goes
+            info["empty"] = "array" if field.default == [] else "unset"
     if kind in ("int", "float"):
         low, high = None, None
         if isinstance(field.extra, (list, tuple)) and len(field.extra) == 2:
@@ -103,7 +116,7 @@ def describe_field(field, category, group, schema_options, schema_path, cursor_t
             low, high = option["min"], option["max"]
         info["min"], info["max"] = low, high
     if kind == "table":
-        info["keys"] = list(field.extra or ())
+        describe_table_keys(info, field, schema_options, schema_path)
     if kind == "color" and field.path in OPACITY_SLIDERS:
         info["opacity"] = True
     # curve and effect names also come from the config's own [animation.beziers]/[animation.springs] and
@@ -133,9 +146,34 @@ def describe_field(field, category, group, schema_options, schema_path, cursor_t
             and info["default"] is None and info["initial"] is None):
         hint = info.pop("hint")
         info["placeholder"] = hint[5:] if hint.startswith("e.g. ") else hint
-    info["help"] = setting_help_text(field, group)
-    info["search"] = " ".join([field.label, info["path"], group, category, info["help"]]).casefold()
+    info["help"] = setting_help_text(field, group, schema_path)
+    info["search"] = " ".join([field.label, info["path"], group, category, info["help"]]
+                              + list((value_help or {}).values())).casefold()
     return info
+
+
+def describe_table_keys(info, field, schema_options, schema_path):
+    """Keys of a `table` field with their labels and help; a key the schema declares as an enum gets
+    `key_choices` (a select in the UI), with readable labels and per-value help."""
+    keys = list(field.extra or ())
+    info["keys"] = keys
+    info["key_labels"] = [words_label(key) for key in keys]
+    if schema_path in KEY_HELP:
+        info["key_help"] = [KEY_HELP[schema_path].get(key, "") for key in keys]
+    for key in keys:
+        path = f"{schema_path}.{key}"
+        option = field_schema_option(schema_options, path)
+        value_help = VALUE_HELP.get(path, {})
+        if option is not None and option.get("type") == "enum" and option.get("values"):
+            values = list(option["values"])
+        elif option is None and value_help:
+            values = list(value_help)  # the installed schema doesn't say: the documented values
+        else:
+            continue
+        info.setdefault("key_choices", {})[key] = [str(v) for v in values]
+        info.setdefault("key_choice_labels", {})[key] = [choice_label(v) for v in values]
+        if value_help:
+            info.setdefault("key_choice_help", {})[key] = [value_help.get(str(v), "") for v in values]
 
 
 def group_info(page, title, ids):
@@ -175,7 +213,11 @@ def build_meta(schema_options, schema_info=None, plugin_version=""):
         editors[eid] = {"page": page, "title": title, "path": path, "mode": mode, "groups": editor_groups}
         pages.setdefault(page, {"kind": "entries", "editors": []})["editors"].append(eid)
     maps = {
-        eid: {"page": page, "title": title, "path": path, "value": kind}
+        eid: {"page": page, "title": title, "path": path, "value": kind,
+              "examples": [{"name": name, "value": value, "help": text}
+                           for name, value, text in MAP_EXAMPLES.get(eid, [])],
+              # names a config curve would take over from Umbriel (both curve maps share them)
+              "builtin": sorted(BUILTIN_CURVES) if kind in ("array", "table") else []}
         for eid, (page, title, path, kind) in entry_ops.MAP_EDITORS.items()
     }
     for eid, spec in maps.items():

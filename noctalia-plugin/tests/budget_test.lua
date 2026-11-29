@@ -54,6 +54,26 @@ for _, section in ipairs(meta.nav) do
 end
 assert(visited >= 20, "visited " .. visited .. " pages")
 search("")
+-- 120 named curves, each with a graph, and a spring preview playing frame by frame to the end
+assert(click("Animation curves"), "Animation curves\nScreen: " .. H.screen())
+H.byKey("map-springs-budget_s0:play").props.onClick()
+local frames = 0
+while H.tick(16) do frames = frames + 1; assert(frames < 400, "the preview never stops") end
+assert(frames > 30, "played " .. frames .. " frames")
+H.byKey("builtin-toggle").props.onClick()  -- every built-in curve's graph as well, and one played
+flushReads()
+H.byKey("builtin-easeoutelastic:graph").props.onClick()
+frames = 0
+while H.tick(16) do frames = frames + 1; assert(frames < 400, "the built-in preview never stops") end
+-- the Curve grid over 120 own curves and every built-in (the fake schema has no curve format: set it here)
+H.loaded[H.pluginDir .. "/lib/store.luau"].meta.fields["animation.curve"].names_from = "curve"
+search("")
+assert(click("Animation"), "Animation card\nScreen: " .. H.screen())
+if not H.byKey("f:animation.curve:curve") then click("Defaults") end
+H.byKey("f:animation.curve:curve").props.onClick()
+flushReads()
+assert(H.byKey("f:animation.curve:curve-more"), "capped grid\nScreen: " .. H.screen())
+search("")
 -- every animation effect included in the draft: the kind chips and rows check which ones settings name
 local includes = {}
 for index = 112, 183 do table.insert(includes, shaderRows[index].include) end

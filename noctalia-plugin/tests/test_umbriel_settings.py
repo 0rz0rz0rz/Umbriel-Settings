@@ -337,6 +337,27 @@ class SaveTests(ConfigHelperTestCase):
         labels = json.loads((self.config_dir() / "gui-labels.json").read_text())
         self.assertEqual(labels, {"window_rule": ["Terminal", ""]})
 
+    def test_fixed_value_sets_round_trip(self):
+        state = self.read()
+        self.save(state, fields={"layout.new_exits_fullscreen": {"value": ["pinned", "floating"]}}, entries=[
+            {"editor": "window_rule", "op": "set", "index": 0, "field": "match.layout", "value": ["master"]},
+            {"editor": "window_rule", "op": "set", "index": 0, "field": "title_bar_buttons", "value": []},
+            {"editor": "window_rule", "op": "set", "index": 0, "field": "default_position",
+             "value": {"x": 8, "y": 0, "anchor": "bottom_right"}},
+        ])
+        text = self.config.read_text()
+        self.assertIn('new_exits_fullscreen = ["floating", "pinned"]', text)
+        self.assertIn('layout = ["master"]', text)
+        self.assertIn("title_bar_buttons = []", text)  # [] = a bar without buttons, not "unset"
+        self.assertIn('anchor = "bottom_right"', text)
+        state = self.read()
+        self.assertEqual(state["fields"]["layout.new_exits_fullscreen"], ["floating", "pinned"])
+        reply = self.reply("save", {"config": str(self.config), "changes": {"revision": state["revision"], "entries": [
+            {"editor": "window_rule", "op": "set", "index": 0, "field": "title_bar_buttons",
+             "value": ["close", "close"]}]}})
+        self.assertFalse(reply["ok"])
+        self.assertIn("once", reply["error"])
+
     def test_bad_map_values_are_rejected(self):
         state = self.read()
         for op, message in (

@@ -156,3 +156,19 @@ def check_schema_coverage(schema):
         if not any(len(values) >= len(patterns) and _prefix_matches(patterns, values) for values in candidates):
             stale.append(field_path)
     return sorted(set(missing)), sorted(set(stale))
+
+
+def values_without_help(schema):
+    """Schema option values the ⓘ panel can't explain (`help_values.VALUE_HELP`), as "path = value"; a new value
+    in an Umbriel update shows up here (sync-umbriel-schema)."""
+    from .help_values import VALUE_HELP, WITHOUT_VALUE_HELP
+    found = []
+    for option in schema.get("options", []):
+        if not isinstance(option, dict) or not option.get("values"):
+            continue
+        path = str(option.get("path", ""))
+        if path in WITHOUT_VALUE_HELP:
+            continue
+        documented = VALUE_HELP.get(path, {})
+        found += [f"{path} = {value}" for value in option["values"] if str(value) not in documented]
+    return found

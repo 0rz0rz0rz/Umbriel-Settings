@@ -4,6 +4,7 @@ local kit = require("./kit.luau")
 local format = require("./format.luau")
 local ctrl = require("./controls.luau")
 local cursor = require("./cursor.luau")
+local curvepick = require("./curvepick.luau")
 
 local M = {}
 
@@ -241,6 +242,45 @@ local function textControl(ctx, spec, effective, placeholder)
   }) }
 end
 
+-- One "name: what it does" line of the help panel.
+local function helpLine(key, name, text, indent)
+  return ui.row({ key = key, gap = 8, paddingH = indent and 12 or nil }, {
+    ui.column({ width = 104 }, {
+      ui.label({ text = name, fontSize = kit.FONT.small, fontWeight = "bold", maxLines = 2 }),
+    }),
+    ui.label({ text = text, fontSize = kit.FONT.small, flexGrow = 1, maxLines = 4 }),
+  })
+end
+
+-- What each value does (choices, value sets) or each key of a table means, under the help text; nil if none.
+local function helpDetails(field, key)
+  local lines = {}
+  local function values(prefix, items, labels, texts, indent)
+    for i, item in ipairs(items or {}) do
+      local text = texts and texts[i]
+      if text and text ~= "" then
+        local name = (labels and labels[i]) or item
+        table.insert(lines, helpLine(prefix .. i, name == "" and "None" or name, text, indent))
+      end
+    end
+  end
+  values(key .. ":vh-", field.choices, field.choice_labels, field.choice_help)
+  values(key .. ":vh-", field.values, field.value_labels, field.value_help)
+  for i, sub in ipairs(field.keys or {}) do
+    local text = field.key_help and field.key_help[i]
+    if text and text ~= "" then
+      table.insert(lines, helpLine(key .. ":kh-" .. i, (field.key_labels and field.key_labels[i]) or sub, text))
+    end
+    local choices = field.key_choices and field.key_choices[sub]
+    if choices then
+      values(key .. ":kv-" .. sub .. "-", choices, field.key_choice_labels and field.key_choice_labels[sub],
+             field.key_choice_help and field.key_choice_help[sub], true)
+    end
+  end
+  if #lines == 0 then return nil end
+  return ui.column({ key = key .. ":helpdetails", gap = 4, paddingV = 4 }, lines)
+end
+
 -- spec: key, field, value, set, changed, onSet(v), onUnset() or nil, onRevert() or nil, diagnostic, kdeColors
 function M.row(ctx, spec)
   local field, view, key = spec.field, ctx.view, spec.key
@@ -261,6 +301,8 @@ function M.row(ctx, spec)
     controls = colorControl(ctx, spec, effective)
   elseif (kind == "choice" or kind == "combo") and field.picker == "cursor" then
     controls = cursor.control(ctx, spec, effective)
+  elseif kind == "combo" and field.names_from == "curve" then
+    controls = curvepick.control(ctx, spec, effective)
   elseif kind == "choice" or kind == "combo" then
     controls = choiceControl(ctx, spec, effective)
     if field.picker == "file" then  -- e.g. an ICC profile next to "none"/"edid": the path becomes the custom value
@@ -274,6 +316,8 @@ function M.row(ctx, spec)
     controls = ctrl.tableControl(ctx, spec, effective)
   elseif kind == "list" or kind == "command_list" then
     below = ctrl.listRows(ctx, spec, spec.set and spec.value or nil)
+  elseif kind == "enumset" then
+    below = ctrl.valuesControl(ctx, spec, effective)
   else
     local hint = field.default ~= nil and field.default or field.initial
     local placeholder = field.placeholder or (hint ~= nil and format.value(field, hint) or "")
@@ -371,6 +415,18 @@ function M.row(ctx, spec)
   if view.openCursor == key and field.picker == "cursor" then
     table.insert(children, cursor.dropdown(ctx, spec, effective))
   end
+  if field.names_from == "curve" then
+    local input = curvepick.customInput(ctx, spec, effective)
+    if input then  -- under the curve button, in the editor column
+      table.insert(children, ui.row({ key = key .. ":customrow", gap = 12, justify = "end" }, {
+        ui.row({ width = ctrl.EDITOR_WIDTH }, { input }),
+        ui.box({ width = ctrl.ACTIONS_WIDTH }),
+      }))
+    end
+  end
+  if view.openCurve == key and field.names_from == "curve" then
+    table.insert(children, curvepick.dropdown(ctx, spec, effective))
+  end
   if view.openColor == key and kind == "color" then
     table.insert(children, ui.row({ key = key .. ":picker", justify = "end" }, {
       ui.colorPicker({ key = key .. ":cp", value = type(effective) == "string" and effective or ctrl.NO_COLOR,
@@ -382,6 +438,7 @@ function M.row(ctx, spec)
     table.insert(children, ui.column({ key = key .. ":helptext", gap = 2, padding = 8, radius = kit.RADIUS.md,
                                        fill = "surface_container_high" }, {
       ui.label({ text = field.help or "", fontSize = kit.FONT.small, maxLines = 12 }),
+      helpDetails(field, key),
       ui.row({ key = key .. ":keyrow", gap = 4, align = "center" }, {
         kit.muted("Config key: " .. field.path, { fontSize = kit.FONT.caption, flexGrow = 1 }),
         kit.iconButton("copy", "Copy config key", function()

@@ -393,6 +393,13 @@ H.clickShortcut = clickShortcut
 function H.input(pattern)
   return find("input", function(n) return tostring(n.props.key):match(pattern) end, "no input " .. pattern)
 end
+-- Advances the clock by `ms` and runs one frame tick if the panel asked for one; returns whether it did.
+function H.tick(ms)
+  H.clock = H.clock + (ms or 16)
+  if not frameTick then return false end
+  entry.onFrameTick(16)
+  return true
+end
 -- The node keyed `key`, or nil.
 function H.byKey(key) return walk(tree, function(n) return n.props.key == key end) end
 -- Ctrl+F and an empty search: Home, as after opening.

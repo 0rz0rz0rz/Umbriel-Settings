@@ -62,44 +62,94 @@ local function sliding(ctx, key)
   return gesture and gesture.value
 end
 
+-- Select options for `value` among a fixed set: readable labels, and a value from the file that isn't one of
+-- them shown as itself (last). Returns the options and the zero-based selected index (0 when `value` is nil).
+local function choiceOptions(values, labels, value)
+  local options, selected = {}, nil
+  for i, item in ipairs(values) do
+    options[i] = (labels and labels[i]) or item
+    if item == value then selected = i - 1 end
+  end
+  if selected == nil and value ~= nil then
+    table.insert(options, tostring(value) .. " (not a known value)")
+    selected = #options - 1
+  end
+  return options, selected or 0
+end
+
+-- One key of a table with a fixed set of values (the floating position's anchor). Unset shows the start value.
+local function keySelect(ctx, spec, sub, shown, filled)
+  local field, key = spec.field, spec.key
+  local choices = field.key_choices[sub]
+  local options, selected = choiceOptions(choices, field.key_choice_labels and field.key_choice_labels[sub], shown)
+  return ui.select({ key = key .. ":" .. sub .. ":select", options = options, selectedIndex = selected,
+                     controlSize = "sm", onChange = function(text)
+                       local chosen = choices[(tonumber(text) or 0) + 1]
+                       if chosen == nil then return end  -- the value from the file, picked again
+                       local next = filled()
+                       next[sub] = chosen
+                       ctx.view.invalid[spec.key] = nil
+                       spec.onSet(next)
+                       ctx.render()
+                     end })
+end
+
+local function keyInput(ctx, spec, sub, current, defaults, filled)
+  local key = spec.key
+  local numeric = type(defaults[sub]) == "number"
+  return ui.input({
+    key = key .. ":" .. sub .. ":" .. ctx.gen(key), controlSize = "sm",
+    value = (current and current[sub] ~= nil) and format.number(current[sub]) or "",
+    placeholder = defaults[sub] ~= nil and format.number(defaults[sub]) or "",
+    onChange = function(text)
+      local next = filled()
+      local trimmed = noctalia.string.trim(text)
+      if trimmed == "" then
+        -- an emptied box is not an error: unset stays unset, a set value falls back to the hint
+        ctx.view.invalid[key] = nil
+        if not current then ctx.render(); return end
+        next[sub] = defaults[sub]
+      elseif numeric then
+        local number = format.parseNumber(trimmed)
+        if number == nil then ctx.view.invalid[key] = sub .. ": enter a number"; ctx.render(); return end
+        next[sub] = number
+      else
+        next[sub] = text
+      end
+      ctx.view.invalid[key] = nil
+      spec.onSet(next)
+      ctx.render()
+    end,
+  })
+end
+
 local function tableControl(ctx, spec, effective)
   local field, key = spec.field, spec.key
   local defaults = type(field.default) == "table" and field.default
     or type(field.initial) == "table" and field.initial or {}
   -- Unset tables show the starting values as hints; typing one part fills the others from them.
   local current = (spec.set and type(effective) == "table") and effective or nil
+  local function filled()  -- every key: as set, else its starting value
+    local next = {}
+    for _, other in ipairs(field.keys) do
+      if current and current[other] ~= nil then next[other] = current[other] else next[other] = defaults[other] end
+    end
+    return next
+  end
   local controls = {}
-  for _, sub in ipairs(field.keys or {}) do
-    local numeric = type(defaults[sub]) == "number"
-    table.insert(controls, ui.column({ key = key .. ":" .. sub, gap = 2, flexGrow = 1 }, {
-      kit.muted(sub, { fontSize = kit.FONT.tiny }),
-      ui.input({
-        key = key .. ":" .. sub .. ":" .. ctx.gen(key), controlSize = "sm",
-        value = (current and current[sub] ~= nil) and format.number(current[sub]) or "",
-        placeholder = defaults[sub] ~= nil and format.number(defaults[sub]) or "",
-        onChange = function(text)
-          local next = {}
-          for _, other in ipairs(field.keys) do
-            if current and current[other] ~= nil then next[other] = current[other] else next[other] = defaults[other] end
-          end
-          local trimmed = noctalia.string.trim(text)
-          if trimmed == "" then
-            -- an emptied box is not an error: unset stays unset, a set value falls back to the hint
-            ctx.view.invalid[key] = nil
-            if not current then ctx.render(); return end
-            next[sub] = defaults[sub]
-          elseif numeric then
-            local number = format.parseNumber(trimmed)
-            if number == nil then ctx.view.invalid[key] = sub .. ": enter a number"; ctx.render(); return end
-            next[sub] = number
-          else
-            next[sub] = text
-          end
-          ctx.view.invalid[key] = nil
-          spec.onSet(next)
-          ctx.render()
-        end,
-      }),
+  for index, sub in ipairs(field.keys or {}) do
+    local control, grow = nil, 1
+    if field.key_choices and field.key_choices[sub] then
+      grow = 2  -- room for "Bottom right" beside two number boxes
+      local shown = defaults[sub]
+      if current and current[sub] ~= nil then shown = current[sub] end
+      control = keySelect(ctx, spec, sub, shown, filled)
+    else
+      control = keyInput(ctx, spec, sub, current, defaults, filled)
+    end
+    table.insert(controls, ui.column({ key = key .. ":" .. sub, gap = 2, flexGrow = grow }, {
+      kit.muted((field.key_labels and field.key_labels[index]) or sub, { fontSize = kit.FONT.tiny }),
+      control,
     }))
   end
   return controls
@@ -204,16 +254,43 @@ local function listRows(ctx, spec, effective)
     next[a], next[b] = next[b], next[a]
     spec.onSet(next); ctx.bump(key); ctx.render()
   end
+  local values = spec.field.values  -- a fixed set (title-bar buttons): each may appear once
+  local function unused(except)
+    local free, freeLabels = {}, {}
+    for i, value in ipairs(values) do
+      local taken = false
+      for at, item in ipairs(items) do
+        if item == value and at ~= except then taken = true end
+      end
+      if not taken then
+        table.insert(free, value)
+        table.insert(freeLabels, spec.field.value_labels and spec.field.value_labels[i] or value)
+      end
+    end
+    return free, freeLabels
+  end
+  local function set(index, value)
+    local next = copyList(items)
+    next[index] = value
+    spec.onSet(next)
+    ctx.render()
+  end
   for index, item in ipairs(items) do
+    local editor
+    if values then
+      local free, freeLabels = unused(index)
+      local options, selected = choiceOptions(free, freeLabels, item)
+      editor = ui.select({ key = key .. ":item:" .. index .. ":select", options = options, selectedIndex = selected,
+                           flexGrow = 1, controlSize = "sm", onChange = function(text)
+                             local chosen = free[(tonumber(text) or 0) + 1]
+                             if chosen ~= nil then set(index, chosen) end
+                           end })
+    else
+      editor = ui.input({ key = key .. ":item:" .. index .. ":" .. ctx.gen(key), value = tostring(item), flexGrow = 1,
+                          controlSize = "sm", onChange = function(text) set(index, text) end })
+    end
     table.insert(rows, ui.row({ key = key .. ":item:" .. index, gap = 6, align = "center" }, {
-      ui.input({ key = key .. ":item:" .. index .. ":" .. ctx.gen(key), value = tostring(item), flexGrow = 1,
-                 controlSize = "sm",
-                 onChange = function(text)
-                   local next = copyList(items)
-                   next[index] = text
-                   spec.onSet(next)
-                   ctx.render()
-                 end }),
+      editor,
       kit.iconButton("arrow-up", "Move up", function() swap(index, index - 1) end, index > 1),
       kit.iconButton("arrow-down", "Move down", function() swap(index, index + 1) end, index < #items),
       kit.iconButton("trash", "Remove", function()
@@ -228,12 +305,54 @@ local function listRows(ctx, spec, effective)
     table.insert(next, value)
     spec.onSet(next); ctx.bump(key)
   end
+  local nextValue = ""
+  if values then nextValue = unused(nil)[1] end  -- nil once every value is in the list
   local addRow = {
-    ui.button({ text = "Add", glyph = "plus", controlSize = "sm", variant = "outline",
-                onClick = function() append(""); ctx.render() end }),
+    ui.button({ key = key .. ":add-button", text = "Add", glyph = "plus", controlSize = "sm", variant = "outline",
+                enabled = nextValue ~= nil, onClick = function()
+                  if nextValue == nil then return end
+                  append(nextValue); ctx.render()
+                end }),
   }
   if spec.field.picker == "file" then table.insert(addRow, browseButton(ctx, spec, append)) end
   table.insert(rows, ui.row({ key = key .. ":add", gap = 6 }, addRow))
+  return rows
+end
+
+-- Several values of a fixed set (kind enumset: meta `values`, `value_labels`, `empty`): one toggle chip each,
+-- below the label, written in the set's order. All off writes [] when that means "none" (`empty = "array"`),
+-- else removes the key. A value from the file outside the set is listed and goes with the next change.
+local function valuesControl(ctx, spec, effective)
+  local field, key = spec.field, spec.key
+  local current = type(effective) == "table" and effective or {}
+  local picked, strays = {}, {}
+  for _, item in ipairs(current) do picked[item] = true end
+  for _, item in ipairs(current) do
+    local known = false
+    for _, value in ipairs(field.values) do if value == item then known = true end end
+    if not known then table.insert(strays, tostring(item)) end
+  end
+  local chips = {}
+  for i, value in ipairs(field.values) do
+    local on = picked[value] == true
+    table.insert(chips, ui.button({
+      key = key .. ":val-" .. i, text = (field.value_labels and field.value_labels[i]) or value,
+      glyph = on and "check" or nil, controlSize = "sm", variant = on and "primary" or "outline", selected = on,
+      onClick = function()
+        local next = {}
+        for _, item in ipairs(field.values) do
+          if (item == value) ~= (picked[item] == true) then table.insert(next, item) end
+        end
+        if #next == 0 and field.empty ~= "array" and spec.onUnset then spec.onUnset() else spec.onSet(next) end
+        ctx.render()
+      end,
+    }))
+  end
+  local rows = { ui.row({ key = key .. ":values", gap = 6, align = "center" }, chips) }
+  if #strays > 0 then
+    table.insert(rows, kit.muted("Not a known value, dropped on the next change: " .. table.concat(strays, ", "),
+                                 { key = key .. ":strays", maxLines = 2 }))
+  end
   return rows
 end
 
@@ -281,6 +400,7 @@ M.tableControl = tableControl
 M.modeControl = modeControl
 M.browseButton = browseButton
 M.listRows = listRows
+M.valuesControl = valuesControl
 M.opacityRow = opacityRow
 
 return M

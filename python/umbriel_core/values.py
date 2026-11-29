@@ -7,7 +7,7 @@ import tomlkit
 from .tomlops import MISSING, delp, getp, parse_toml_value, putp, py, totext
 
 TEXT_KINDS = ("str", "choice", "combo", "color")
-LIST_KINDS = ("list", "command_list")
+LIST_KINDS = ("list", "command_list", "enumset")  # enumset: several values of a fixed set, written in schema order
 
 
 def field_default(field, schema_option):
@@ -39,6 +39,8 @@ def to_ui(field, value):
         if isinstance(plain, dict):
             return {key: plain[key] for key in keys if key in plain}
         return None
+    if kind == "enumset" and isinstance(plain, str):
+        return [plain]
     if kind in LIST_KINDS:
         return [str(item) for item in plain] if isinstance(plain, list) else None
     return plain
@@ -99,7 +101,17 @@ def from_ui(field, value, schema_option=None):
             raise ValueError(f"{label}: expected a list of text values.")
         if kind == "command_list":
             return [item for item in value if item.strip()]
-        return [item.strip() for item in value if item.strip()]
+        items = [item.strip() for item in value if item.strip()]
+        allowed = (schema_option or {}).get("values") or field.extra
+        if kind == "enumset" or allowed:
+            unknown = [item for item in items if item not in allowed]
+            if unknown:
+                raise ValueError(f"{label}: {unknown[0]} is not one of {', '.join(map(str, allowed))}.")
+            if len(set(items)) != len(items):
+                raise ValueError(f"{label}: each value may appear once.")
+        if kind == "enumset":
+            return [item for item in allowed if item in items]
+        return items
     if kind == "raw":
         if not isinstance(value, str):
             raise ValueError(f"{label}: expected TOML text.")

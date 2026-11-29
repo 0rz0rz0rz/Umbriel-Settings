@@ -54,7 +54,8 @@ noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main
   shortcuts, cards for every page with customized/unsaved counts, and **Customized**, a list of every
   setting that differs from Umbriel's default.
 - **Setting rows** show the control, the default (“Default 2”), ⓘ help with the config key (with a copy
-  button) and undo. Like
+  button) and undo. The help explains every option value and table key (such as each anchor of a window
+  rule's floating position); settings with a fixed set of values use dropdowns or toggle chips. Like
   Noctalia's settings, a key that differs from the default shows an **Override** badge, and **Reset** (click
   twice to confirm) removes the key so Umbriel's default applies. Units sit next to
   the number, special values such as “Automatic” (-1) have their own switch, and ↻ marks settings that need
@@ -85,8 +86,12 @@ noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main
   to until it ends. Saving waits until the Try is answered. The tiles follow monitors being plugged in or out.
 
   ![The Outputs page: three displays drawn to scale, the default one starred](screenshot-outputs.png)
+- **Curve settings** open a grid with a small graph per curve.
 - **Curve, effect and output settings** offer your own named curves, effect presets and pools (also from
-  include files) and your configured and connected outputs; **Browse…** picks include files, effect shaders
+  include files) and your configured and connected outputs. **Animation curves** shows each curve (and Umbriel's
+  built-in ones) as a graph and plays it on a click (with Umbriel's own spring and Bézier maths, next to the built-in easeout), adds ready-made Bézier and
+  spring examples with one click and takes values without brackets (`0.05, 0.9, 0.1, 1`, or `1.0, 900` for a
+  spring's damping and stiffness); **Browse…** picks include files, effect shaders
   and ICC profiles in a file browser of its own (the panel stays above other windows), and for autostart
   commands lists the installed apps like the default apps do. A keybind action's first argument (output,
   preset, pool, submap, scratchpad, named workspace) has a list too.

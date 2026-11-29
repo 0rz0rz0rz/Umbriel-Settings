@@ -28,20 +28,24 @@ def parse_args(argv):
 def check_schema():
     import subprocess
 
-    from umbriel_core.schema import check_schema_coverage, load_umbriel_schema
+    from umbriel_core.schema import check_schema_coverage, load_umbriel_schema, values_without_help
     try:
         schema = load_umbriel_schema()
     except (FileNotFoundError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
         print(f"Schema check unavailable: {error}", file=sys.stderr)
         return 2
     missing, stale = check_schema_coverage(schema)
+    unexplained = values_without_help(schema)
     print(f"Umbriel {schema.get('version', 'unknown version')} ({schema.get('revision') or 'unknown revision'}): "
-          f"{len(missing)} unsupported option(s), {len(stale)} stale GUI field(s).")
+          f"{len(missing)} unsupported option(s), {len(stale)} stale GUI field(s), "
+          f"{len(unexplained)} value(s) without help.")
     for path in missing:
         print(f"Missing GUI field: {path}")
     for path in stale:
         print(f"Stale GUI field: {path}")
-    return 1 if missing or stale else 0
+    for value in unexplained:
+        print(f"Value without help (help_values.py): {value}")
+    return 1 if missing or stale or unexplained else 0
 
 
 def app_options(args):

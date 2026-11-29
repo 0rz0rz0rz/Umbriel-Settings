@@ -2,6 +2,10 @@
 
 import re
 
+from .fields import CURVES
+from .help_paths import PATH_HELP
+from .help_values import VALUE_HELP
+
 FIELD_HELP = {
     "Enabled": "Turn this feature on or off.",
     "Duration (ms)": "Set how long this animation takes, in milliseconds.",
@@ -39,7 +43,6 @@ FIELD_HELP = {
     "Softness": "Set how soft and spread out the window shadow appears.",
     "Offset X": "Move the shadow horizontally.",
     "Offset Y": "Move the shadow vertically.",
-    "Buttons (comma separated)": "Choose which title-bar buttons to show and their order.",
     "Title format": "Set the title-bar text template; {title} inserts the window title.",
     "Max tabs (0 = all)": "Limit the number of visible tabs; zero shows all tabs.",
     "Middle-click paste": "Paste the primary selection when the middle mouse button is pressed.",
@@ -65,7 +68,6 @@ FIELD_HELP = {
     "Hover raises window": "Raise a window above others when the pointer moves over it.",
     "Gap": "Set the space between tiled windows, in pixels.",
     "Extent presets (TOML array)": "List reusable column-width fractions for the scrolling layout.",
-    "New window exits fullscreen (TOML)": "Choose whether opening a window exits fullscreen, using a TOML value.",
     "Client maximize button": "Choose whether an application's maximize request fills a column or the available edges.",
     "Default column width fraction": "Set the default scrolling-column width relative to the output.",
     "Center underfull strip": "Center a row of columns when it does not fill the output.",
@@ -134,7 +136,6 @@ FIELD_HELP = {
     "Button glyph size (-1 automatic)": "Symbol size in logical pixels; -1 spans half the button.",
     "Button glyph stroke (-1 automatic)": "Symbol stroke width in logical pixels (0.5 to 16); -1 uses one twelfth of the button.",
     "Wait for redraw": "Without a size animation, wait (at most 150 ms) for resized windows to redraw, then switch to the new layout in one frame instead of showing stretched frames.",
-    "layout (name or [array])": "Match windows on workspaces using this layout mode (scrolling, dwindle, master or stacking).",
     "Dim behind": "Darken everything below this surface while it is visible (0 is no dimming).",
     "Touchpad scroll factor": "Scale touchpad scrolling for matching windows, for example 0.5 to scroll more slowly.",
     "SDR gamut": "srgb maps untagged SDR content into the panel gamut; native applies no mapping.",
@@ -152,19 +153,21 @@ GENERIC_HELP = {
     "combo": "Choose the {label} used by {group}.",
     "command_list": "List the commands used by {group}.",
     "list": "List the values used by {group}.",
+    "enumset": "Pick the {label} values used by {group}.",
 }
 
 
-def setting_help_text(field, group):
-    """Return the unwrapped description and usage notes for a setting."""
-    if field.path == ("input", "cursor", "theme"):
+def setting_help_text(field, group, schema_path=None):
+    """Return the unwrapped description and usage notes for a setting; `schema_path` (as in the Umbriel schema,
+    e.g. `window_rule[].opacity`) picks text written for that one setting."""
+    if schema_path in PATH_HELP:
+        description = PATH_HELP[schema_path]
+    elif field.path == ("input", "cursor", "theme"):
         description = ("Choose an installed cursor theme or type a custom theme name. Browse cursor themes opens "
                        "the Pling store (gnome-look.org, store.kde.org); a downloaded theme is copied into "
                        "~/.local/share/icons/ when you save with it picked. Other themes: your distribution's "
                        "packages, or a theme folder (the one holding cursors/ and index.theme) extracted into "
                        "~/.local/share/icons/.")
-    elif field.label == "Radius" and group == "Cursor-only settings":
-        description = "Set the size of the cursor effect in pixels; zero covers the whole output."
     else:
         description = FIELD_HELP.get(field.label)
     if description is None:
@@ -176,7 +179,12 @@ def setting_help_text(field, group):
         else:
             template = GENERIC_HELP.get(field.kind, "Set the {label} used by {group}.")
             description = template.format(label=label.lower(), group=group.lower())
-    if field.kind in ("choice", "combo") and isinstance(field.extra, (list, tuple)):
+    # values with their own help are listed one per line by the UI
+    if field.extra is CURVES:  # too many to list in a sentence; the Animation curves page draws them
+        description += (" The list has your own named curves, then Umbriel's built-ins; Animation curves shows"
+                        " them as graphs. Custom… takes spring:damping,stiffness or four Bézier numbers.")
+    elif (field.kind in ("choice", "combo") and isinstance(field.extra, (list, tuple))
+            and schema_path not in VALUE_HELP):
         description += " Options: " + ", ".join(str(option) for option in field.extra) + "."
         if field.kind == "combo":
             description += " You can also type a custom value."

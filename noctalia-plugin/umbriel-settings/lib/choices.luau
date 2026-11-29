@@ -2,7 +2,7 @@
 -- Choice lists of names the config defines (store.namedChoices), cached per store state.
 local M = {}
 
--- Names the config defines, for choices: `base` first, then (by kind) curve names (beziers, springs), effect
+-- Names the config defines, for choices: `base` first (curves: last), then (by kind) curve names (beziers, springs), effect
 -- presets and pools ("effect"), pools only ("pool"), outputs ("output": entries plus `extra`, the connected
 -- ones), scratchpad and workspace names, or the submaps keybinds use. Unsaved edits count, and so do curves,
 -- presets and pools from include files (`state.included`). Cached until those lists can have changed.
@@ -47,12 +47,15 @@ function M.named(store, kind, base, extra)
       table.insert(list, name)
     end
   end
-  for _, choice in ipairs(base or {}) do add(choice) end
+  if kind ~= "curve" then
+    for _, choice in ipairs(base or {}) do add(choice) end
+  end
   if kind == "curve" then
     for _, eid in ipairs({ "beziers", "springs" }) do
       for _, row in ipairs(store.mapRows(eid)) do add(row[1]) end
       includedNames(store, add, eid)
     end
+    for _, choice in ipairs(base or {}) do add(choice) end  -- after the config's own: the built-ins are many
   elseif kind == "effect" then
     entryNames(store, add, "effect_preset")
     shaderNames(store, add)

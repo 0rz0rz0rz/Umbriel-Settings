@@ -168,7 +168,7 @@ def map_value_from_ui(editor_id, name, text):
             raise ValueError(f"Environment: {name} is owned by Umbriel and cannot be set here")
         return name, text
     try:
-        value = parse_toml_value(text.strip())
+        value = parse_toml_value(curve_toml(kind, text))
     except ValueError as error:
         raise ValueError(f"{name}: invalid TOML value ({error})") from error
     if kind == "array":
@@ -181,7 +181,39 @@ def map_value_from_ui(editor_id, name, text):
             raise ValueError(f"{name}: Bézier curves need x1 and x2 between 0 and 1")
     elif not isinstance(value, (tomlkit.items.InlineTable, tomlkit.items.Table)):
         raise ValueError(f"{name}: expected a TOML table")
+    else:
+        check_spring(name, py(value))
     return name, value
+
+
+NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+SPRING_RANGES = {"damping": (0.01, 5.0), "stiffness": (1.0, 10000.0)}  # as in Umbriel's schema
+
+
+def curve_toml(kind, text):
+    """TOML for a curve typed without brackets: "0.05, 0.9, 0.1, 1" (or spaces) is a Bézier array; "1.0, 900"
+    is a spring's damping and stiffness, like Umbriel's `spring:<damping>,<stiffness>`; "damping = 1" gets braces."""
+    text = text.strip()
+    if kind == "array" and not text.startswith("["):
+        return "[" + ", ".join(part for part in re.split(r"[\s,]+", text) if part) + "]"
+    if kind == "table" and not text.startswith("{"):
+        pair = re.fullmatch(rf"({NUMBER})\s*[,\s]\s*({NUMBER})", text)
+        if pair:
+            return f"{{ damping = {pair.group(1)}, stiffness = {pair.group(2)} }}"
+        return "{ " + text + " }"
+    return text
+
+
+def check_spring(name, spring):
+    unknown = sorted(set(spring) - set(SPRING_RANGES))
+    if unknown:
+        raise ValueError(f"{name}: a spring has only damping and stiffness, not {', '.join(unknown)}")
+    for key, (low, high) in SPRING_RANGES.items():
+        if key not in spring:
+            raise ValueError(f"{name}: springs need a {key} value")
+        value = spring[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+            raise ValueError(f"{name}: {key} must be a number from {low:g} to {high:g}")
 
 
 def apply_map_op(doc, editor_id, op):
