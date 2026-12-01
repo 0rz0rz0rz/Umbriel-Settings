@@ -46,8 +46,8 @@ Commit `Add umbriel-settings` / `Update umbriel-settings to <version>`, push to 
 `gh pr create -R noctalia-dev/community-plugins --draft --base main --head 0rz0rz0rz:<branch> --body-file <file>`.
 Body = upstream's `.github/PULL_REQUEST_TEMPLATE.md`, fetched fresh: keep the marker line, every heading and every
 checkbox text word for word (a bot checks them). Fill in: Id `0rz0rz0rz/umbriel-settings`; New plugin or Update;
-what it does (README intro); dependencies `python3` (bundled helper), `python-tomlkit`, `umbriel`, optional `gio`,
-`xdg-open`/editor, plus files written, processes and "Network: none" from the README Notes; Tested on another
+what it does (README intro and Highlights); dependencies `python3` (bundled helper), `python-tomlkit`, `umbriel`, optional `gio`,
+`xdg-open`/editor, plus files written, processes and "Network: none" from `noctalia-plugin/umbriel-settings/DETAILS.md` (Notes), where the README links; Tested on another
 compositor: Umbriel; Noctalia version actually tested; Plugin API level = `plugin_api`; screenshots by raw URL
 of the pushed fork commit. Show the user the body first. Tick a box only when it is true; `gh pr ready` once the
 live test passed and the `validate-plugins` check is green. Review changes: fix here, run `audit-crash-safety` on the

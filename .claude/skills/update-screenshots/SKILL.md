@@ -15,6 +15,11 @@ data dirs, so no personal paths or settings appear; the theme follows your Nocta
   each image exists once.
 - Outputs page changed: `render_docs.py --page outputs` rewrites the plugin's `screenshot-outputs.png` (three
   made-up displays from a wrapper `umbriel` that answers `outputs --json`).
+- Other pages: `render_docs.py --page shaders|curves|cursors|cursor-store|icons|icon-store` writes
+  `screenshot-<page>.png` into the plugin folder (shaders and the stores ask the real GitHub catalogue and the
+  Pling store, so they need network and show live content; curves is an animated WebP of a curve playing in slow
+  motion, 60 frames via `win.view.grab()`). The step lists are in `PAGES` in the script. All README images:
+  home (twice), outputs, shaders, curves, cursors, cursor-store, icons, icon-store.
 - Panel look changed, and always before a community-plugins submission or update:
   `python .claude/skills/edit-controls/render_thumbnail.py` (`--out <scratchpad>/t.webp` to preview; needs
   network) drives Noctalia's own thumbnail generator (required by the community-plugins rules) and writes

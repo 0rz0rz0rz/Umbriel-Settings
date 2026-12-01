@@ -6,6 +6,7 @@ python/umbriel_settings/host/web/fonts/
 docs/*.png
 noctalia-plugin/umbriel-settings/*.png
 noctalia-plugin/umbriel-settings/thumbnail.webp
+noctalia-plugin/umbriel-settings/screenshot-curves.webp
 python/umbriel_settings/assets/*.png
 # Hash lockfiles (pins: appimage/pins.sh, python/requirements.txt).
 appimage/*.lock
