@@ -113,7 +113,8 @@ end
 -- Noctalia stops a plugin after repeated callbacks over 25 ms of CPU. Every callback the UI hands to the
 -- mocked API is timed; nested callbacks (the mock runs helper replies synchronously) are subtracted from
 -- the outer one, so each entry measures what Noctalia would see as one callback.
-local timing = { max = 0, name = "none", count = 0, stack = {} }
+local timing = { max = 0, name = "none", count = 0, stack = {}, top = {} }
+-- `name` may be a function (called only when the callback ranks), so the many UI handlers cost no string work.
 local function timed(name, fn)
   return function(...)
     local frame = { start = os.clock(), nested = 0 }
@@ -125,7 +126,15 @@ local function timed(name, fn)
     local parent = timing.stack[#timing.stack]
     if parent then parent.nested = parent.nested + total end
     timing.count = timing.count + 1
-    if own > timing.max then timing.max, timing.name = own, name end
+    local top = timing.top  -- the slowest few callbacks, each name once
+    if own > timing.max or #top < 8 or own > top[#top].own then
+      if type(name) == "function" then name = name() end
+      if own > timing.max then timing.max, timing.name = own, name end
+      for i = #top, 1, -1 do if top[i].name == name then table.remove(top, i) end end
+      table.insert(top, { name = name, own = own })
+      table.sort(top, function(a, b) return a.own > b.own end)
+      while #top > 8 do table.remove(top) end
+    end
     if not results[1] then error(results[2], 0) end
     return table.unpack(results, 2, results.n)
   end
@@ -133,10 +142,12 @@ end
 -- Mocked API functions that are native in Noctalia (JSON): their time is not charged to the caller.
 local function native(fn)
   return function(...)
+    local parent = timing.stack[#timing.stack]
+    local before = parent and parent.nested or 0
     local start = os.clock()
     local results = table.pack(fn(...))
-    local parent = timing.stack[#timing.stack]
-    if parent then parent.nested = parent.nested + (os.clock() - start) end
+    -- the elapsed time covers any callback timed inside (it already added itself to `nested`): replace, don't add
+    if parent then parent.nested = before + (os.clock() - start) end
     return table.unpack(results, 1, results.n)
   end
 end
@@ -168,7 +179,7 @@ for _, kind in ipairs({ "column", "row", "scroll", "label", "input", "button", "
     end
     for key, value in pairs(props) do
       if type(value) == "function" and key:match("^on") then
-        props[key] = timed(kind .. "." .. key .. " " .. tostring(props.key or props.text or ""), value)
+        props[key] = timed(function() return kind .. "." .. key .. " " .. tostring(props.key or props.text or "") end, value)
       end
     end
     return { kind = kind, props = props, children = children or {} }
@@ -194,11 +205,11 @@ local function echoSliderValues(old, new)
 end
 
 panel = {
-  render = function(value)
+  render = native(function(value)  -- Noctalia's own work (the slider echo is its native behavior)
     local old = tree
     tree = value
     echoSliderValues(old, value)
-  end,
+  end),
   close = function() end,
   setNeedsFrameTick = function(value) frameTick = value end,
   openContextMenu = function() return true end,
@@ -439,6 +450,7 @@ H.timing = timing
 -- Prints the slowest callback; fails when it exceeds `limit` seconds of CPU.
 function H.checkBudget(label, limit)
   print(string.format("%s: %d callbacks, slowest %.1f ms (%s)", label, timing.count, timing.max * 1000, timing.name))
+  for _, entry in ipairs(timing.top) do print(string.format("  %6.1f ms  %s", entry.own * 1000, entry.name)) end
   assert(timing.max <= limit, string.format("%s over the %.0f ms callback budget: %.1f ms in %s",
     label, limit * 1000, timing.max * 1000, timing.name))
 end
