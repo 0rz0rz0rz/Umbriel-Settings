@@ -71,7 +71,7 @@ built-in ones) as a graph and plays it on a click (with Umbriel's own spring and
 spring examples with one click and takes values without brackets (`0.05, 0.9, 0.1, 1`, or `1.0, 900` for a
 spring's damping and stiffness); **Browse…** picks include files, effect shaders
 and ICC profiles in a file browser of its own (the panel stays above other windows), and for autostart
-commands lists the installed apps like the default apps do. A keybind action's first argument (output,
+commands lists the installed apps like the default apps do (a versioned AppImage becomes a command that runs its newest version, so updates keep autostarting). A keybind action's first argument (output,
 preset, pool, submap, scratchpad, named workspace) has a list too.
 
 ### Community shaders

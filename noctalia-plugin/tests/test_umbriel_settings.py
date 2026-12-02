@@ -857,6 +857,21 @@ class FileBrowserTests(ConfigHelperTestCase):
         failed = self.fails("pick-file", {**request, "chosen": str(apps / "empty.desktop")})
         self.assertEqual(failed["code"], "no_command")
 
+    def test_pick_file_for_a_versioned_appimage_runs_the_newest_version(self):
+        apps = self.root / "my apps"
+        apps.mkdir()
+        for version in ("0.9.0", "0.16.0"):
+            tool = apps / f"mail-{version}-linux-x86_64.AppImage"
+            tool.write_text(f"#!/bin/sh\necho ran {version}\n")
+            tool.chmod(0o755)
+        request = {"command": True, "config": str(self.config)}
+        command = self.pick(request, str(apps / "mail-0.9.0-linux-x86_64.AppImage"))
+        self.assertTrue(command.startswith("sh -c "))
+        result = subprocess.run(["sh", "-c", command], capture_output=True, text=True)
+        self.assertEqual(result.stdout.strip(), "ran 0.16.0")
+        plain = str(apps / "mail-linux.AppImage")
+        self.assertEqual(self.pick(request, plain), f"'{plain}'")
+
     def test_pick_folder_writes_home_as_a_variable(self):
         home = self.env.get("HOME") or os.path.expanduser("~")
         env = {**self.env, "HOME": home}

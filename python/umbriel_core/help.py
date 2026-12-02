@@ -16,7 +16,7 @@ FIELD_HELP = {
     "Shader file (relative to this config)": "Select the shader file for this effect. Relative paths start from the config file's directory.",
     "Preset names (TOML array)": "List the named presets this pool can choose from.",
     "Selection policy": "Choose whether the pool cycles, randomizes, or prefers unused presets.",
-    "Autostart commands (restart)": "Commands launched when Umbriel starts; changes take effect after restart.",
+    "Autostart commands (restart)": "Commands launched when Umbriel starts; changes take effect after restart. A versioned AppImage picked with Browse files… keeps starting after it is updated.",
     "Mod key": "Choose the modifier key used by Umbriel's built-in shortcuts.",
     "Show keybind cheatsheet at start": "Show the shortcut reference when the session starts.",
     "Let activation requests focus windows": "Allow applications to request focus when activating a window.",

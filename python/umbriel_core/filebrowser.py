@@ -3,6 +3,7 @@ chosen file or folder becomes in the config."""
 
 import fnmatch
 import os
+import re
 import shlex
 
 
@@ -50,6 +51,24 @@ def file_patterns(request):
     return None
 
 
+VERSIONED_APPIMAGE = re.compile(r"^(?P<name>.+?)-\d+(?:\.\d+)+(?P<rest>[-_.][^/]*)?\.AppImage$")
+
+
+def appimage_command(path):
+    """A command that runs the newest version of a versioned AppImage (`name-1.2.3-arch.AppImage`), so an
+    update that replaces the file keeps working; None for any other file."""
+    match = VERSIONED_APPIMAGE.match(os.path.basename(path))
+    if not match:
+        return None
+    home = os.path.expanduser("~")
+    folder = os.path.dirname(path)
+    quoted = '"$HOME"' + shlex.quote(folder[len(home):]) if folder == home or folder.startswith(home + "/") \
+        else shlex.quote(folder)
+    pattern = shlex.quote(match["name"] + "-") + "*" + shlex.quote((match["rest"] or "") + ".AppImage")
+    script = f'exec "$(ls -v {quoted}/{pattern} | tail -n 1)"'
+    return "sh -c " + shlex.quote(script)
+
+
 def cmd_pick_file(request):
     """The value for a file chosen in the UI's file browser (`chosen`): an absolute path, or relative to the
     config's folder (`relative`) when inside it; with `command`, an app's Exec command or the quoted program path."""
@@ -58,7 +77,7 @@ def cmd_pick_file(request):
         return {"cancelled": True}
     if request.get("command"):  # an autostart command: an app's Exec line, or the program itself
         if not chosen.endswith(".desktop"):
-            return {"path": shlex.quote(chosen)}
+            return {"path": appimage_command(chosen) or shlex.quote(chosen)}
         from . import mimeapps
         command = mimeapps.exec_command(chosen)
         if not command:

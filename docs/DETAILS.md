@@ -96,7 +96,8 @@ output, tablet/touch mapping, a rule's output) offer your configured and connect
 own, the same in the app and the panel) picks the files for includes, effect shaders (relative to the config
 when inside its folder) and ICC color profiles. For
 autostart commands it lists the installed apps like the default apps do (an app adds its command), with
-**Browse files…** for any other program (added as its quoted path).
+**Browse files…** for any other program (added as its quoted path; a versioned AppImage such as `name-1.2.3-x86_64.AppImage` becomes a command that runs the
+newest `name-*-x86_64.AppImage`, so updates keep autostarting).
 
 ![Animation curves: a curve plays next to Umbriel's easeout, in slow motion](../noctalia-plugin/umbriel-settings/screenshot-curves.webp)
 
