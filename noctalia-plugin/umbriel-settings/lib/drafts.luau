@@ -71,7 +71,10 @@ local function applyConfigDraft(draft)
     end
     for _, op in ipairs(draft.mapOps or {}) do
       if type(op) == "table" and store.maps[op.editor] then
-        if op.op == "remove" then store.mapRemove(op.editor, op.name) else store.mapSet(op.editor, op.name, op.value, op.from) end
+        if op.editor == "global_shortcuts" then
+          if op.op == "remove" then store.shortcutRemove(op.name, op.key) else store.shortcutSet(op.name, op.key, op.value, op.from_key) end
+        elseif op.op == "remove" then store.mapRemove(op.editor, op.name)
+        else store.mapSet(op.editor, op.name, op.value, op.from) end
         restored = restored + 1
       end
     end

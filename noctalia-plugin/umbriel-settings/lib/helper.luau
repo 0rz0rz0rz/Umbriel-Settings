@@ -27,11 +27,11 @@ local WRITE_TIMEOUT = 60000
 local READ_COMMANDS = { meta = true, read = true, preview = true, desktop = true, backups = true,
                         ["backup-diff"] = true, titlebar = true, shaders = true, ["shader-previews"] = true,
                         ["cursor-themes"] = true, ["icon-themes"] = true, ["cursor-store"] = true, ["icon-store"] = true,
-                        ["cursor-store-previews"] = true }
+                        ["cursor-store-previews"] = true, ["list-choices"] = true }
 local READ_TIMEOUT = 20000
 -- Commands that ask Umbriel (each `umbriel` call may take 5 s), wait for `gio launch` (10 s) or download an effect
 -- with its dependencies (50 s): past those, so the helper's own message arrives instead of a bare timeout.
-local TIMEOUTS = { outputs = 12000, windows = 12000, layers = 12000, ["focused-window"] = 12000,
+local TIMEOUTS = { outputs = 12000, windows = 12000, layers = 12000, ["focused-window"] = 12000, ["global-shortcuts"] = 12000,
                    ["run-action"] = 12000, xkb = 12000, ["launch-app"] = 15000, ["shader-prepare"] = 60000,
                    ["cursor-store-download"] = 60000 }
 -- Request files carry the start time too: after a script reload the counter starts again while a helper of the

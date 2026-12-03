@@ -636,12 +636,14 @@ assert(outputOptions:find("DP-1", 1, true) and outputOptions:find("HDMI-A-1,Acme
 goHome()
 clickText("Keybinds")
 H.clickShortcut(launcher)
-local function argSelect() return find("select", function(n) return n.props.key == "kb-arg-select" end) end
-local function pickArg(choice)
-  for i, option in ipairs(argSelect().props.options) do
-    if option == choice then argSelect().props.onChange(tostring(i - 1)); return end
+local function argSelect(name)
+  return find("select", function(n) return n.props.key == "kb-arg-" .. (name or "name") .. "-select" end)
+end
+local function pickArg(choice, name)
+  for i, option in ipairs(argSelect(name).props.options) do
+    if option == choice then argSelect(name).props.onChange(tostring(i - 1)); return end
   end
-  error("no argument choice " .. choice .. ": " .. table.concat(argSelect().props.options, ","))
+  error("no argument choice " .. choice .. ": " .. table.concat(argSelect(name).props.options, ","))
 end
 local function launcherAction()
   for _, row in ipairs(store.keybinds.rows) do if row.key == launcher then return row.action end end
@@ -658,11 +660,24 @@ local argOptions = table.concat(argSelect().props.options, ",")
 assert(argOptions == "Choose name…,off,glow,pulse,mystery (not defined here)", argOptions)
 assert(argSelect().props.selectedIndex == 4, "the typed name stays selected")
 H.input("^kb%-action%-").props.onChange("workspace-move-to-output DP-1 --output HDMI-A-1")
-pickArg("HDMI-A-1")
+pickArg("HDMI-A-1", "destination")
 assert(launcherAction() == "workspace-move-to-output HDMI-A-1 --output HDMI-A-1",
   "replaces only the first argument: " .. launcherAction())
+-- every argument has its own select: a missing positional goes before the flags, a missing flag at the end
+pickArg("3", "workspace")
+assert(launcherAction() == "workspace-move-to-output HDMI-A-1 3 --output HDMI-A-1", launcherAction())
+H.input("^kb%-action%-").props.onChange("window-move-to-workspace 2")
+pickArg("DP-1", "output")
+assert(launcherAction() == "window-move-to-workspace 2 --output DP-1", launcherAction())
+pickArg("4", "workspace")
+assert(launcherAction() == "window-move-to-workspace 4 --output DP-1", launcherAction())
+H.input("^kb%-action%-").props.onChange("window-move-to top_left 10 20")
+assert(table.concat(argSelect("anchor").props.options, ","):find("Choose anchor…,top_left,top_right", 1, true))
+pickArg("center", "anchor")
+assert(launcherAction() == "window-move-to center 10 20", launcherAction())
+-- a command line gets the installed apps instead of a select
 H.input("^kb%-action%-").props.onChange("spawn kitty")
-assert(not H.byKey("kb-arg"), "no picker for a command line")
+assert(not H.byKey("kb-arg-name-select") and H.byKey("kb-arg-cmd-apps"), "an app button for a command line")
 -- a keybind option is Default, On or Off (Off was lost to `i == 2 and false or nil` once)
 local optionName = store.meta.actions.options[1][1]
 local function optionSelect()

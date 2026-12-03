@@ -32,6 +32,8 @@ def to_ui(field, value):
         return totext(value) if plain != "" else ""
     if kind == "strorlist":
         return plain if isinstance(plain, str) else totext(value)
+    if kind == "namenum":
+        return plain if isinstance(plain, str) else str(plain)
     if kind == "table":
         keys = table_keys(field)
         if isinstance(plain, list):
@@ -119,6 +121,11 @@ def from_ui(field, value, schema_option=None):
             return parse_toml_value(value.strip())
         except ValueError as error:
             raise ValueError(f"{label}: invalid TOML value ({error})") from error
+    if kind == "namenum":  # digits are a number (workspace 2), anything else a name
+        text = value.strip() if isinstance(value, str) else ""
+        if not text:
+            raise ValueError(f"{label}: enter a number or a name.")
+        return int(text) if text.isascii() and text.isdigit() else text
     if kind == "strorlist":
         if not isinstance(value, str):
             raise ValueError(f"{label}: expected text.")

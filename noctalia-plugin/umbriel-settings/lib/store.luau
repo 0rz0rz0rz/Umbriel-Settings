@@ -2,6 +2,7 @@
 -- The loaded config snapshot plus every unsaved edit, and the change set sent to the helper on save.
 local choices = require("./choices.luau")
 local format = require("../ui/format.luau")
+local shortcutOps = require("./shortcut_ops.luau")
 
 local M = {}
 
@@ -289,6 +290,7 @@ function M.entryOpCount(eid) return countOps(M.entryOps, eid) end
 function M.mapRows(eid) return M.maps[eid] or {} end
 
 local function applyMapOp(rows, op)
+  if op.editor == "global_shortcuts" then return shortcutOps.apply(rows, op) end
   if op.op == "set" then
     local found = false
     for _, row in ipairs(rows) do
@@ -315,6 +317,16 @@ end
 
 function M.mapRemove(eid, name)
   mapOp({ editor = eid, op = "remove", name = name })
+end
+
+-- Application shortcuts (editor "global_shortcuts"): one shortcut of one application; `from_key` renames it.
+function M.shortcutSet(application, id, chord, fromKey)
+  mapOp({ editor = "global_shortcuts", op = "set", name = application, key = id, value = chord, from_key = fromKey })
+end
+
+-- Without `id`: the whole application.
+function M.shortcutRemove(application, id)
+  mapOp({ editor = "global_shortcuts", op = "remove", name = application, key = id })
 end
 
 function M.mapOpCount(eid) return countOps(M.mapOps, eid) end

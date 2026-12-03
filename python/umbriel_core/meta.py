@@ -1,8 +1,9 @@
 """Describe pages, groups, fields, editors and actions as plain JSON for a declarative UI."""
 
-from . import entry_ops
+from . import entry_ops, shortcuts
 from .actions import (
     ACTION_CATEGORIES,
+    ANCHORS,
     ARG_HELP,
     RUN_BLOCKED,
     RUN_BLOCKED_SPAWN,
@@ -14,6 +15,7 @@ from .help import CATEGORY_HELP, choice_label, group_help, setting_help_text, sp
 from .help_values import KEY_HELP, VALUE_HELP
 from .keybinds import BIND_BOOL_OPTIONS
 from .schema import field_schema_option
+from .tomlops import RESERVED_ENV
 from .values import to_ui
 
 # What this version of Umbriel Settings is made for (READMEs list both; tests/test_core.py checks them).
@@ -26,6 +28,7 @@ PAGE_KINDS = {
     "Icon theme": "icons",
     "Keybinds": "keybinds",
     "Environment": "map",
+    "Global shortcuts": "shortcuts",
     "Animation curves": "map",
 }
 PAGE_GLYPHS = {
@@ -36,12 +39,49 @@ PAGE_GLYPHS = {
     "Keybinds": "command", "Window rules": "app-window", "Layer rules": "stack-2",
     "Workspace rules": "layout-columns", "Outputs": "device-desktop", "Scratchpads": "notes",
     "Input devices": "mouse", "Security rules": "shield-lock", "Environment": "variable",
+    "Global shortcuts": "keyboard-show",
 }
 
 
 # fields that name an output: the UI offers the config's outputs and the connected ones (`names_from`)
 OUTPUT_FIELDS = {"general.xwayland_primary_output", "input.tablet.map_to_output", "input.touch.map_to_output",
                  "window_rule[].default_output", "workspace[].output"}
+
+# fields that name something the config defines elsewhere: schema path → `names_from` kind (store.namedChoices)
+NAMED_FIELDS = {
+    "window_rule[].default_scratchpad": "scratchpad",
+    "window_rule[].default_scrolling_column": "column",
+}
+
+# list fields whose rows pick from names the config defines: schema path → `names_from` kind
+NAMED_LISTS = {"effects.pool.<name>.choose": "preset"}
+
+# fields whose values the system can list (helper `list-choices`, `umbriel_core/sources.py`): schema path → source.
+# Short lists become a select, long ones a text box with a Choose… list; typing stays possible.
+SOURCE_FIELDS = {
+    "appearance.title_bar.font": "fonts",
+    "appearance.tab_bar.font": "fonts",
+    "input.device[].name": "input-devices",
+    "input.keyboard.model": "keyboard-models",
+    "input.device[].model": "keyboard-models",
+    "output.<name>.color_profile": "icc-profiles",
+}
+# text fields with a Choose… button next to the box (matches: the picked pattern is added to the box)
+PATTERN_FIELDS = {"window_rule[].match.xdg_tag": "xdg-tags", "window_rule[].match.output": "output-patterns"}
+# list fields that get a select/Choose… per row from a source
+SOURCE_LISTS = {"drm.ignored_devices": "drm-paths", "drm.ignored_pci_addresses": "pci-addresses"}
+
+# effect fields only take presets (and pools) of one kind: schema path → kind
+EFFECT_KIND_PATHS = {
+    "effects.border": "border", "effects.window": "window", "effects.screen": "screen",
+    "effects.screen_cast": "screen", "effects.cursor": "cursor",
+    "window_rule[].border_effect": "border", "window_rule[].window_effect": "window",
+    "output.<name>.screen_effect": "screen", "output.<name>.screen_cast_effect": "screen",
+    "effects.preset.<name>.overlay": "window",
+}
+
+# fields holding a keybind action: Choose… opens the same action list as the Keybinds page
+ACTION_FIELDS = {f"hot_corners.{corner}.action" for corner in ("top_left", "top_right", "bottom_left", "bottom_right")}
 
 # path fields with a Browse… button: schema path → file chooser options (`relative`: written relative to the
 # config's folder when the file is inside it)
@@ -53,10 +93,16 @@ FILE_FIELDS = {
     "include.optional.files": {"title": "Choose a config file to include", "filter": ["TOML files", "*.toml"]},
     # `command`: Browse… lists the installed apps (their Exec command) and offers files for other programs
     "general.autostart": {"title": "Choose a program to start", "start": "~", "command": True},
+    "events.lid_close": {"title": "Choose a program to start", "start": "~", "command": True},
+    "events.lid_open": {"title": "Choose a program to start", "start": "~", "command": True},
+    "scratchpad[].spawn_when_empty": {"title": "Choose a program to start", "start": "~", "command": True},
 }
 
 # output modes the UI offers as Resolution and Refresh rate lists while the output is connected
 MODE_FIELDS = {"output.<name>.mode"}
+
+# the output's workspaces setting: "dynamic", a count or a list of names (a select plus the number or names)
+WORKSPACE_FIELDS = {"output.<name>.workspaces"}
 
 # keyboard keys the XKB picker edits: schema path → which part
 XKB_FIELDS = {
@@ -125,19 +171,40 @@ def describe_field(field, category, group, schema_options, schema_path, cursor_t
     if name_format == "curve" and kind == "combo":
         info["names_from"] = "curve"
     elif name_format == "effect" and kind == "str":
-        info["kind"], info["choices"], info["names_from"] = "combo", [""], "effect"
+        effect_kind = "animation" if schema_path.startswith("animation.") else EFFECT_KIND_PATHS.get(schema_path)
+        info["kind"], info["choices"] = "combo", [""]
+        info["names_from"] = "effect:" + effect_kind if effect_kind else "effect"
+    elif schema_path in NAMED_FIELDS and kind == "str":
+        info["kind"], info["names_from"] = "combo", NAMED_FIELDS[schema_path]
+        info["choices"] = [""] if default == "" else []
+    elif kind == "namenum":  # a number or a name: choices 1…10 plus the config's workspace names
+        info["kind"], info["names_from"] = "combo", "workspace"
+        info["choices"] = [str(number) for number in range(1, 11)]
     elif schema_path in OUTPUT_FIELDS and kind == "str":
         # "" (none) is a choice only where it is the default; rule fields without a key show "Not set"
         info["kind"], info["names_from"] = "combo", "output"
         info["choices"] = [""] if default == "" else []
     elif option is not None and option.get("format") == "effect":
         info["placeholder"] = "Effect preset name"
+    if schema_path in SOURCE_FIELDS and kind in ("str", "combo"):
+        info["kind"], info["choices_from"] = "combo", SOURCE_FIELDS[schema_path]
+        info.setdefault("choices", [])  # a combo keeps its own (none, edid) before the listed values
+    elif schema_path in NAMED_LISTS and kind == "list":
+        info["names_from"] = NAMED_LISTS[schema_path]
+    elif schema_path in PATTERN_FIELDS and kind == "strorlist":
+        info["picker"], info["choices_from"] = "pattern", PATTERN_FIELDS[schema_path]
+    elif schema_path in SOURCE_LISTS and kind == "list":
+        info["choices_from"] = SOURCE_LISTS[schema_path]
     if schema_path in XKB_FIELDS:
         info["picker"], info["xkb"] = "xkb", XKB_FIELDS[schema_path]
     elif schema_path in FILE_FIELDS:
         info["picker"], info["file"] = "file", FILE_FIELDS[schema_path]
     elif schema_path in MODE_FIELDS:
         info["picker"] = "mode"
+    elif schema_path in WORKSPACE_FIELDS:
+        info["picker"] = "workspaces"
+    elif schema_path in ACTION_FIELDS:
+        info["picker"] = "action"
     elif field.path == ("input", "cursor", "theme"):
         info["picker"] = "cursor"  # a dropdown with previews (helper cursor-themes); `choices` until they load
     info.update(notes)
@@ -187,6 +254,8 @@ def group_info(page, title, ids):
 def build_meta(schema_options, schema_info=None, plugin_version=""):
     """Return the metadata document; `schema_options` maps schema paths to options (may be empty)."""
     themes = installed_cursor_themes()
+    anchor_option = field_schema_option(schema_options, "window_rule[].default_position.anchor")
+    anchors = list((anchor_option or {}).get("values") or ANCHORS)
     fields, pages = {}, {}
     for page, groups in TABS.items():
         page_groups = []
@@ -214,6 +283,7 @@ def build_meta(schema_options, schema_info=None, plugin_version=""):
         pages.setdefault(page, {"kind": "entries", "editors": []})["editors"].append(eid)
     maps = {
         eid: {"page": page, "title": title, "path": path, "value": kind,
+              "reserved": sorted(RESERVED_ENV) if kind == "string" else [],
               "examples": [{"name": name, "value": value, "help": text}
                            for name, value, text in MAP_EXAMPLES.get(eid, [])],
               # names a config curve would take over from Umbriel (both curve maps share them)
@@ -221,7 +291,8 @@ def build_meta(schema_options, schema_info=None, plugin_version=""):
         for eid, (page, title, path, kind) in entry_ops.MAP_EDITORS.items()
     }
     for eid, spec in maps.items():
-        pages.setdefault(spec["page"], {"kind": "map", "maps": []})["maps"].append(eid)
+        pages.setdefault(spec["page"], {"kind": "shortcuts" if spec["value"] == "nested" else "map", "maps": []})[
+            "maps"].append(eid)
     for page, kind in PAGE_KINDS.items():
         pages.setdefault(page, {"kind": kind})
     for page, info in pages.items():
@@ -239,9 +310,12 @@ def build_meta(schema_options, schema_info=None, plugin_version=""):
         "fields": fields,
         "editors": editors,
         "maps": maps,
+        "shortcuts": {"max_id_bytes": shortcuts.MAX_ID_BYTES, "modifiers": sorted(shortcuts.MODIFIERS),
+                      "pointer_keys": sorted(shortcuts.POINTER_KEYS)},
         "actions": {
             "categories": [[name, [[a, d] for a, d in items]] for name, items in ACTION_CATEGORIES],
             "args": ARG_HELP,
+            "anchors": anchors,
             "options": [[name, label] for name, label in BIND_BOOL_OPTIONS],
             "blocked": {"heads": RUN_BLOCKED, "spawn": RUN_BLOCKED_SPAWN, "submap": SUBMAP_REASON},
         },

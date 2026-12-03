@@ -15,7 +15,8 @@ import traceback
 from umbriel_core.paths import atomic_write
 
 # Helper commands that ask the running compositor (up to 5 s): the scheduler's separate slow pool.
-SLOW_HELPER_COMMANDS = {"outputs", "windows", "layers", "xkb", "run-action", "focused-window"}
+SLOW_HELPER_COMMANDS = {"outputs", "windows", "layers", "xkb", "run-action", "focused-window", "global-shortcuts",
+                        "list-choices"}
 # Long polls (wait for a compositor event or a timer) and community shader downloads (up to 50 s): a thread each,
 # so they never hold a pool thread. File reads (`readFileAsync`, every helper reply) have an "io" pool of their own,
 # so they never queue behind saves and validations.

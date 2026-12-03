@@ -308,7 +308,7 @@ local function detailPage(ctx, route)
     ctx.bump("kbaction")  -- the action box shows the new text
     ctx.render()
   end)
-  if picker then table.insert(actionCard, picker) end
+  for _, node in ipairs(picker) do table.insert(actionCard, node) end
   table.insert(actionCard, ui.row({ key = "kb-run-row", gap = 8, align = "center" }, {
     actions.runButton(ctx, noctalia.string.trim(row.action or "")),
     kit.muted(ctx.isApp and "Window actions act on the focused window: this one."
@@ -331,7 +331,42 @@ local function detailPage(ctx, route)
                     edit(); ctx.render()
                   end })))
   end
-  for _, item in ipairs({ { "cooldown_ms", "Cooldown (ms)", "0 = none" }, { "submap", "Submap", "Name (optional)" } }) do
+  -- Submap: the submaps other keybinds use as a select, "New submap…" shows the box for a name
+  local submapKey = tostring(route.index or "new")
+  local known = store.namedChoices("submap", nil, nil)
+  local current = row.opts.submap
+  local isKnown = false
+  for _, name in ipairs(known) do if name == current then isKnown = true end end
+  local typing = view.kbSubmapNew == submapKey or (current ~= nil and current ~= "" and not isKnown)
+  if #known > 0 then
+    local options, selected = { "None" }, 0
+    for index, name in ipairs(known) do
+      table.insert(options, name)
+      if name == current then selected = index end
+    end
+    table.insert(options, "New submap…")
+    if typing then selected = #options - 1 end
+    table.insert(optionRows, kit.optionRow("opt-submap-pick", "Submap", ui.select({
+      key = "opt-submap-select", options = options, selectedIndex = selected, width = 160, controlSize = "sm",
+      enabled = not locked, onChange = function(text)
+        local chosen = tonumber(text) or 0
+        if chosen == #options - 1 then
+          view.kbSubmapNew = submapKey
+          row.opts.submap = nil
+        else
+          view.kbSubmapNew = nil
+          row.opts.submap = chosen > 0 and known[chosen] or nil
+        end
+        ctx.bump("kbopt")
+        edit("opt-submap")
+        ctx.render()
+      end })))
+  end
+  local extraOptions = { { "cooldown_ms", "Cooldown (ms)", "0 = none" } }
+  if #known == 0 or typing then
+    table.insert(extraOptions, { "submap", #known > 0 and "New submap name" or "Submap", "Name (optional)" })
+  end
+  for _, item in ipairs(extraOptions) do
     local name = item[1]
     table.insert(optionRows, kit.optionRow("opt-" .. name, item[2],
       -- keyed by row and generation: undo, redo and discard replace the text

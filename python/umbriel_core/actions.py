@@ -5,6 +5,7 @@ import shlex
 ACTION_DOCS = """
 [Apps]
 spawn <cmd...> | Run a command (through the shell) with a launch activation token
+spawn-floating <cmd...> | Run a command whose first window opens floating
 [Noctalia shell (spawn presets)]
 spawn noctalia msg panel-toggle launcher | Toggle the Noctalia launcher
 spawn noctalia msg panel-toggle control-center | Toggle the control center
@@ -154,7 +155,7 @@ column-show-tab-bar | Show the focused tab group's bar
 column-toggle-tab-bar | Show or hide the focused tab group's bar
 column-toggle-tabbed | Tab the rows around the focused window, or stack its tabs
 window-close [<window-id>] | Close the focused window, or the given window
-window-kill [<window-id>] | Kill the process owning the window (can lose unsaved work)
+window-kill [<window-id>] | Forcefully close the window's client (can lose unsaved work)
 window-minimize [<window-id>] | Minimize the focused floating window, or the given window
 window-restore-minimized | Restore the latest minimized window on this workspace
 window-toggle-floating [<window-id>] | Float or tile the focused window (tiling layouts only; stacking windows already float)
@@ -165,6 +166,8 @@ window-toggle-pinned | Pin the focused window above other windows
 [Scratchpad]
 scratchpad-focus-next [<scratchpad>] | Focus the next visible scratchpad window
 scratchpad-toggle [<scratchpad>] | Show or hide the selected scratchpad windows
+scratchpad-window-cycle [<scratchpad>] | Show the next scratchpad window, or hide the scratchpad after the last (one key)
+scratchpad-window-cycle-previous [<scratchpad>] | Show the previous scratchpad window, or hide the scratchpad
 scratchpad-window-show-next [<scratchpad>] | Show only the next scratchpad window
 scratchpad-window-show-previous [<scratchpad>] | Show only the previous scratchpad window
 window-move-to-scratchpad [<scratchpad>] | Move the focused window into a scratchpad
@@ -197,6 +200,9 @@ workspace-set-layout master | Set the active workspace's layout to master
 workspace-set-layout stacking | Set the active workspace's layout to stacking (windows float freely)
 workspace-set-layout toggle | Cycle scrolling, dwindle, master, stacking
 workspace-set-layout toggle scrolling master | Cycle only the listed layouts (edit the list; two or more, each once)
+workspace-arrange scrolling | Stacking layout: arrange the windows with a temporary scrolling layout
+workspace-arrange dwindle | Stacking layout: arrange the windows with a temporary dwindle layout
+workspace-arrange master | Stacking layout: arrange the windows with a temporary master layout
 workspace-swap-active-output-down | Swap active workspace windows with the output below
 workspace-swap-active-output-left | Swap active workspace windows with the output left
 workspace-swap-active-output-next | Swap active workspace windows with the next output
@@ -246,6 +252,9 @@ effect-window-reset [<window-id>] | Clear runtime state and resolve configuratio
 effect-window-set <name> [--window <window-id>] | Select a window preset/pool, or suppress with off
 effect-window-toggle [<window-id>] | Toggle window-slot suppression
 """
+
+# anchors for `window-move-to` (the schema's `window_rule[].default_position.anchor` has the same set)
+ANCHORS = ["top_left", "top_right", "bottom_left", "bottom_right", "top", "bottom", "left", "right", "center"]
 
 # Hints for argument placeholders, shown under the table for the selected action.
 ARG_HELP = {
@@ -300,6 +309,9 @@ def _action_index(categories):
 
 ACTION_INFO, REQUIRED_ARG_ACTIONS = _action_index(ACTION_CATEGORIES)
 
+# Actions whose argument is a whole command line, kept as one word.
+SPAWN_ACTIONS = ("spawn", "spawn-floating")
+
 
 # Actions "Run now" refuses: they end the session, close or kill the focused window (in the app, the app
 # itself), turn screens off or leave the keyboard in a submap. Luau gets the same lists through `meta`.
@@ -335,7 +347,7 @@ def run_block_reason(action):
         return RUN_BLOCKED[head]
     if head == "submap" and rest != "reset":
         return SUBMAP_REASON
-    if head == "spawn":
+    if head in SPAWN_ACTIONS:
         for phrase, reason in RUN_BLOCKED_SPAWN.items():
             if phrase in rest:
                 return reason
@@ -345,7 +357,7 @@ def run_block_reason(action):
 def msg_argv(action):
     """`umbriel` arguments that run `action` once: `spawn` keeps its command as one word."""
     words = shlex.split(action)
-    if words and words[0] == "spawn":
+    if words and words[0] in SPAWN_ACTIONS:
         parts = action.strip().split(None, 1)
-        return ["msg", "spawn", parts[1].strip() if len(parts) > 1 else ""]
+        return ["msg", words[0], parts[1].strip() if len(parts) > 1 else ""]
     return ["msg", *words]

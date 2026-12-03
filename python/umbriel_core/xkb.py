@@ -1,4 +1,4 @@
-"""Keyboard layouts, variants and options known to XKB (from `rules/evdev.lst`), for the layout picker."""
+"""Keyboard models, layouts, variants and options known to XKB (from `rules/evdev.lst`), for the layout picker."""
 
 import os
 import re
@@ -14,8 +14,9 @@ def rules_file(environ=None):
 
 
 def parse(text):
-    """{layouts: [{name, desc}], variants: {layout: [{name, desc}]}, options: [{name, desc, items}]}."""
-    layouts, variants, options = [], {}, []
+    """{models: [{name, desc}], layouts: [{name, desc}], variants: {layout: [{name, desc}]},
+    options: [{name, desc, items}]}."""
+    models, layouts, variants, options = [], [], {}, []
     section = None
     for line in text.splitlines():
         if line.startswith("!"):
@@ -25,7 +26,9 @@ def parse(text):
         desc = desc.strip()
         if not name:
             continue
-        if section == "layout":
+        if section == "model":
+            models.append({"name": name, "desc": desc or name})
+        elif section == "layout":
             layouts.append({"name": name, "desc": desc or name})
         elif section == "variant":
             layout, _, desc = desc.partition(":")
@@ -39,7 +42,8 @@ def parse(text):
                 # group names may hold a space ("Compose key"): the columns are two or more spaces apart
                 name, desc = (re.split(r"\s{2,}", line.strip(), maxsplit=1) + [""])[:2]
                 options.append({"name": name, "desc": desc.strip() or name, "items": []})
-    return {"layouts": layouts, "variants": variants, "options": [group for group in options if group["items"]]}
+    return {"models": models, "layouts": layouts, "variants": variants,
+            "options": [group for group in options if group["items"]]}
 
 
 def catalog(path=None):
@@ -48,7 +52,7 @@ def catalog(path=None):
     try:
         stamp = os.stat(path).st_mtime_ns
     except OSError:
-        return {"layouts": [], "variants": {}, "options": []}
+        return {"models": [], "layouts": [], "variants": {}, "options": []}
     cached = _cache.get(path)
     if cached and cached[0] == stamp:
         return cached[1]
@@ -56,6 +60,6 @@ def catalog(path=None):
         with open(path, encoding="utf-8", errors="replace") as handle:
             result = parse(handle.read())
     except OSError:
-        return {"layouts": [], "variants": {}, "options": []}
+        return {"models": [], "layouts": [], "variants": {}, "options": []}
     _cache[path] = (stamp, result)
     return result

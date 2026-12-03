@@ -16,7 +16,7 @@ local function blockReason(meta, action)
   local head, rest = words[1], table.concat(words, " ", 2)
   if blocked.heads[head] then return blocked.heads[head] end
   if head == "submap" and rest ~= "reset" then return blocked.submap end
-  if head == "spawn" then
+  if head == "spawn" or head == "spawn-floating" then
     for phrase, reason in pairs(blocked.spawn) do
       if string.find(rest, phrase, 1, true) then return reason end
     end
@@ -78,12 +78,16 @@ function M.argHelp(meta, template)
   return table.concat(lines, "\n")
 end
 
--- Choices for an action's first argument, by its placeholder in the catalog template: names the config defines
--- (and the connected outputs). Base lists are module constants so the store's cache can keep them.
+-- Choices for an action's arguments, by their placeholders in the catalog template: names the config defines
+-- (and the connected outputs), workspace numbers, the anchors. Base lists are module constants so the store's
+-- cache can keep them.
 local EFFECT_OFF, SUBMAP_RESET = { "off" }, { "reset" }
-local function argumentKind(head, placeholder)
+local WORKSPACE_NUMBERS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }
+local function argumentKind(meta, head, placeholder)
   if placeholder == "output" or placeholder == "destination" then return "output" end
-  if placeholder == "pool" or placeholder == "scratchpad" or placeholder == "workspace" then return placeholder end
+  if placeholder == "workspace" then return "workspace", WORKSPACE_NUMBERS end
+  if placeholder == "pool" or placeholder == "scratchpad" then return placeholder end
+  if placeholder == "anchor" then return "fixed", meta.actions.anchors end
   if placeholder == "name" and head == "submap" then return "submap", SUBMAP_RESET end
   if placeholder == "name" and string.match(head, "^effect%-") then
     return "effect", string.match(head, "%-set$") and EFFECT_OFF or nil
@@ -91,20 +95,48 @@ local function argumentKind(head, placeholder)
   return nil
 end
 
--- A select that fills in the first argument of the action (keeping the rest), or nil when there is nothing
--- to offer.
-function M.argumentPicker(ctx, action, template, enabled, onPick)
-  local head, rest = string.match(template or "", "^(%S+)%s+(.*)$")
-  local placeholder = rest and string.match(rest, "^%[?<([%w-]+)>")
-  if not placeholder then return nil end
-  local kind, base = argumentKind(head, placeholder)
-  if not kind then return nil end
-  local known = ctx.store.namedChoices(kind, base, kind == "output" and ctx.liveOutputs() or nil)
-  if #known == 0 then return nil end
+-- The arguments a template takes, in order: { name, flag } (`flag` = "--output" for `[--output <output>]`).
+local function templateArguments(template)
+  local list, flag = {}, nil
+  local head = true
+  for token in string.gmatch(template or "", "%S+") do
+    if head then
+      head = false
+    else
+      local bare = string.gsub(string.gsub(token, "^%[+", ""), "%]+$", "")
+      if string.match(bare, "^%-%-") then
+        flag = bare
+      else
+        local name = string.match(bare, "^<([%w.-]+)>$")
+        if name then table.insert(list, { name = name, flag = flag }) end
+        flag = nil
+      end
+    end
+  end
+  return list
+end
+
+-- The action's words after its head, as positional values and `--flag value` pairs, and where each sits.
+local function actionWords(action)
   local words = {}
   for word in string.gmatch(action or "", "%S+") do table.insert(words, word) end
-  local current = words[2] and not string.match(words[2], "^%-") and words[2] or nil
-  local choices, options, selected = known, { "Choose " .. placeholder .. "…" }, 0
+  local positional, flags, at = {}, {}, {}
+  local i = 2
+  while i <= #words do
+    if string.match(words[i], "^%-%-") then
+      flags[words[i]] = { value = words[i + 1], at = i + 1 }
+      i = i + 2
+    else
+      table.insert(positional, words[i])
+      table.insert(at, i)
+      i = i + 1
+    end
+  end
+  return words, positional, flags, at
+end
+
+local function argumentSelect(ctx, key, label, known, current, enabled, onPick)
+  local choices, options, selected = known, { "Choose " .. label .. "…" }, 0
   for i, choice in ipairs(choices) do
     table.insert(options, choice)
     if choice == current then selected = i end
@@ -115,14 +147,68 @@ function M.argumentPicker(ctx, action, template, enabled, onPick)
     table.insert(options, current .. " (not defined here)")
     selected = #choices
   end
-  return kit.optionRow("kb-arg", "<" .. placeholder .. ">", ui.select({
-    key = "kb-arg-select", options = options, selectedIndex = selected, width = 220, controlSize = "sm",
+  return kit.optionRow(key, "<" .. label .. ">", ui.select({
+    key = key .. "-select", options = options, selectedIndex = selected, width = 220, controlSize = "sm",
     enabled = enabled, onChange = function(value)
       local choice = choices[tonumber(value) or 0]
-      if not choice then return end
-      if current then words[2] = choice else table.insert(words, 2, choice) end
-      onPick(table.concat(words, " "))
+      if choice then onPick(choice) end
     end }))
+end
+
+-- Selects that fill in the action's arguments (the rest of the action stays), a list of rows; empty when there
+-- is nothing to offer. `spawn <cmd...>` gets a button for the installed apps instead.
+function M.argumentPicker(ctx, action, template, enabled, onPick)
+  local meta = ctx.store.meta
+  local head = string.match(template or "", "^(%S+)")
+  local rows = {}
+  local words, positional, flags, at = actionWords(action)
+  local index = 0
+  for _, argument in ipairs(templateArguments(template)) do
+    local name, flag = argument.name, argument.flag
+    if not flag then index = index + 1 end
+    local position = index
+    if name == "cmd..." and head then
+      table.insert(rows, kit.optionRow("kb-arg-cmd", "<cmd...>", ui.button({
+        key = "kb-arg-cmd-apps", text = "Choose an app…", glyph = "apps", controlSize = "sm", variant = "outline",
+        enabled = enabled, tooltip = "Fills in the command of an installed app", onClick = function()
+          local view = ctx.view
+          view.pick, view.appQuery = { options = { title = "Choose a program to start", start = "~", command = true },
+            onChosen = function(command) onPick(head .. " " .. command) end }, ""
+          ctx.go({ name = "appPicker", kind = "command", target = head })
+        end })))
+    else
+      local kind, base = argumentKind(meta, head or "", name)
+      if kind then
+        local known = kind == "fixed" and (base or {})
+          or ctx.store.namedChoices(kind, base, kind == "output" and ctx.liveOutputs() or nil)
+        local current
+        if flag then current = flags[flag] and flags[flag].value else
+          current = positional[position]
+          if current and string.match(current, "^%-") then current = nil end
+        end
+        if #known > 0 then
+          table.insert(rows, argumentSelect(ctx, "kb-arg-" .. (flag and flag:sub(3) or name), name, known, current,
+            enabled, function(choice)
+              local next = { table.unpack(words) }
+              if flag then
+                if flags[flag] and flags[flag].at then
+                  next[flags[flag].at] = choice
+                else
+                  table.insert(next, flag)
+                  table.insert(next, choice)
+                end
+              elseif positional[position] then
+                next[at[position]] = choice
+              else  -- the next positional goes after the ones there are (before any flags)
+                table.insert(next, (at[#at] or 1) + 1, choice)
+              end
+              onPick(table.concat(next, " "))
+            end))
+        end
+      end
+    end
+  end
+  return rows
 end
 
 local ACTION_MATCHES = 60  -- search results listed at most
@@ -132,6 +218,12 @@ function M.pickerPage(ctx, route)
   local header = { kit.header(ctx, "Choose an action", "Pick a template, then fill in any <argument>") ,
     kit.filterBox(ctx, "actQuery", { focus = true, placeholder = "Search actions" }) }
   local function choose(template)
+    if route.onChosen then  -- a setting that holds an action (hot corners)
+      view.actQuery = ""
+      ctx.back()
+      route.onChosen(reduceTemplate(template))
+      return
+    end
     local row = route.target and store.keybinds.rows[route.target] or view.kbNew
     if row then
       row.action = reduceTemplate(template)

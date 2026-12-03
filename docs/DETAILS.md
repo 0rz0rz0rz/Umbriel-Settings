@@ -92,7 +92,13 @@ Bézier and spring curves first, then all of Umbriel's built-in ones (the Animat
 (click the graph) next to Umbriel's easeout with a sliding dot and a growing square, optionally in slow motion; it adds ready-made examples with one
 click and takes values without brackets: `0.05, 0.9, 0.1, 1` or `1.0, 900` for damping and stiffness), effect settings offer your effect presets and pools, and output settings (X11 primary
 output, tablet/touch mapping, a rule's output) offer your configured and connected outputs, all still with
-**Custom…**. Curves, presets and pools from your include files count too. **Browse…** (a file browser of its
+**Custom…**; effect settings only offer presets (and pools) of the right kind, a pool's preset names are one list per
+row, a rule's workspace, scratchpad and scrolling column offer the names you defined, and the output's workspaces
+setting is a choice of dynamic, a count or names. Curves, presets and pools from your include files count too.
+Values the system can list get a list too, with typing always possible: title/tab bar fonts (`fc-list`, the size is
+kept), input device and keyboard model names, the GPU paths and PCI addresses to ignore, ICC profiles, MIME types of
+the default apps, and, for a rule's match, the connected outputs and the XDG tags of open windows. A hot corner's action
+opens the keybind action list. **Browse…** (a file browser of its
 own, the same in the app and the panel) picks the files for includes, effect shaders (relative to the config
 when inside its folder) and ICC color profiles. For
 autostart commands it lists the installed apps like the default apps do (an app adds its command), with
@@ -129,9 +135,20 @@ In groups (a shortcut used twice shows **conflict**): build shortcuts from modif
 repeat/locked options, and lock shortcuts against accidental changes. **Run now** (click twice) sends the
 action to Umbriel once so you can see what it does; actions that end the session, close or kill the focused
 window, turn screens off or enter a submap are refused. When an action takes an output, effect preset or
-pool, submap, scratchpad or named workspace, a list offers the ones you have. Drag groups and shortcuts by their
+pool, submap, scratchpad, workspace (number or name) or anchor, a list offers the choices, each argument with its own
+list (`--output` too); `spawn` offers the installed apps. A keybind's submap is a list of the ones in use, or a new name. Drag groups and shortcuts by their
 grip to reorder them, or move them into another group (↑/↓ buttons do the same without a mouse); the
 `[keybinds]` table is saved in that order.
+
+### Global shortcuts
+
+Applications can register global shortcuts (push-to-talk, an overlay toggle…) with Umbriel. The **Global
+shortcuts** page edits `[global_shortcuts."<application id>"] "<shortcut id>" = "<keys>"`, which replaces the
+keys an application asks for. Pick an application and a shortcut from the ones Umbriel knows (`umbriel
+global-shortcuts --json`: running applications are marked, earlier ones are remembered) or choose **Custom…**
+and type the IDs. Write keys like `Mod+Shift+M`; an empty box disables the shortcut. Mouse buttons and the
+wheel can't trigger one, and Umbriel refuses a whole config for a bad key, so the key is checked while you type.
+An Umbriel that started before an update doesn't know the command: log out and back in, typing still works.
 
 ### User folders and default apps
 
@@ -372,7 +389,7 @@ another one, so GTK, Qt and X11 apps that draw their own cursor match Umbriel. R
 | `$XDG_DATA_HOME/applications/umbriel-settings.desktop`, `…/icons/hicolor/128x128/apps/umbriel-settings.png` | Desktop entry and icon |
 
 **Processes**: the app runs `umbriel` (`config validate`, `config schema --json`, `outputs`, `windows`,
-`layers`, `keyboard-layouts` and `focused-window` with `--json`, `subscribe` for live pages, `msg` for **Run
+`layers`, `keyboard-layouts`, `global-shortcuts` and `focused-window` with `--json`, `fc-list : family` for the font lists, `subscribe` for live pages, `msg` for **Run
 now**), `gio launch`/your editor/`xdg-open` (also the cursor theme folder) on button press, and, for a display **Try**, a detached watcher
 (the system's `python3 -I -c <umbriel_core/trial.py>`) that ends when the Try is answered or about 30 seconds
 later, plus `notify-send` when it went back. Noctalia runs `python3 titlebar_apply.py` on palette changes while

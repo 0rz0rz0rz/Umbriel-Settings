@@ -71,8 +71,12 @@ built-in ones) as a graph and plays it on a click (with Umbriel's own spring and
 spring examples with one click and takes values without brackets (`0.05, 0.9, 0.1, 1`, or `1.0, 900` for a
 spring's damping and stiffness); **Browse…** picks include files, effect shaders
 and ICC profiles in a file browser of its own (the panel stays above other windows), and for autostart
-commands lists the installed apps like the default apps do (a versioned AppImage becomes a command that runs its newest version, so updates keep autostarting). A keybind action's first argument (output,
-preset, pool, submap, scratchpad, named workspace) has a list too.
+commands lists the installed apps like the default apps do (a versioned AppImage becomes a command that runs its newest version, so updates keep autostarting). A keybind action's arguments (output, preset, pool,
+submap, scratchpad, workspace, anchor, `--output`) have lists too, `spawn` the installed apps, and a keybind's submap is a
+list of the ones in use. Effect settings offer presets of their kind, pool presets are one list per row, and window
+rules offer your workspace, scratchpad and column names. Values the system lists (fonts, input devices, keyboard models,
+GPU paths and PCI addresses, ICC profiles, MIME types, connected outputs, XDG tags of open windows) get a list, with
+typing always possible; a hot corner's action opens the keybind action list.
 
 ### Community shaders
 
@@ -131,6 +135,14 @@ written). Window actions act on the window behind
 the panel. Drag groups and shortcuts by their grip to reorder them or
 move a shortcut into another group (↑/↓ buttons on the group list and a shortcut's page do the same);
 the `[keybinds]` table is saved in that order.
+
+### Global shortcuts
+
+Edit `[global_shortcuts."<application id>"] "<shortcut id>" = "<keys>"` (the keys an application's registered
+shortcut should use; an empty key disables it). The applications and shortcut IDs Umbriel knows come from
+`umbriel global-shortcuts --json` as dropdowns with **Custom…**; keys are checked like Umbriel does (no mouse or
+wheel, modifiers plus one key). A running Umbriel older than the installed one doesn't answer the command (log
+out and back in); typing still works.
 
 ### User folders
 
@@ -192,10 +204,12 @@ The Umbriel config (last chosen in the panel or app, else `~/.config/umbriel/con
 the icon and cursor theme settings (`gsettings get`, GTK 2/3/4, qt5ct/qt6ct, `kdeglobals`, `kcminputrc`,
 `~/.icons/default/index.theme`), the icon themes in `~/.icons`, `$XDG_DATA_HOME/icons`, `$XDG_DATA_DIRS/icons`,
 `noctalia-config.toml` and the palette file (title bars that follow Noctalia), XKB's
-`rules/evdev.lst` (keyboard layout picker; `$XKB_CONFIG_ROOT` or `/usr/share/X11/xkb`) and the files your
+`rules/evdev.lst` (keyboard layouts and models; `$XKB_CONFIG_ROOT` or `/usr/share/X11/xkb`) and the files your
 config includes (`[include]`, for the effect presets, pools and curves they define), and the cursor themes in
 the cursor search path (`$XCURSOR_PATH`, else `~/.icons`, `$XDG_DATA_HOME/icons`, `$XDG_DATA_DIRS/icons`,
-`/usr/share/pixmaps`) for their previews.
+`/usr/share/pixmaps`) for their previews; for the dropdowns `/proc/bus/input/devices` (input device names),
+`/dev/dri/by-path` and `/sys/class/drm` (GPU paths), the ICC folders (`/usr/share/color/icc`, `~/.local/share/icc`…) and the
+shared MIME database (`mime/types` in the XDG data directories).
 
 ### Files written
 
@@ -277,7 +291,8 @@ the plugin was removed directly or python3 was gone), delete
 `python3 umbriel_settings.py <command>` (JSON request/response files and the helper's
 bytecode cache in the plugin data directory); `umbriel config validate` (on a temporary `.umbriel-settings-*.toml` next to the config,
 removed afterwards), `umbriel config schema --json`, `umbriel outputs --json`, `umbriel windows --json`, `umbriel layers --json`,
-`umbriel keyboard-layouts --json`, `umbriel subscribe <events>` (live refresh: each ends after at most 30 s or
+`umbriel keyboard-layouts --json`, `umbriel global-shortcuts --json` (Global shortcuts page), `fc-list : family` (font lists,
+asked when a font setting opens), `umbriel subscribe <events>` (live refresh: each ends after at most 30 s or
 the first change and is asked again while a page that shows live state is open; two at most at a time). The
 schema is read when the panel first opens, validation runs when **Review** opens, and a **Try** countdown asks
 the helper to wait one second at a time. On button press only: `umbriel focused-window --json` (**Use the

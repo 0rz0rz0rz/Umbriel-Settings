@@ -83,6 +83,7 @@ def schema_field_catalog():
     catalog.extend([
         ("keybinds.<name>", "custom"),
         ("environment.<name>", "custom"),
+        ("global_shortcuts.<name>.<name>", "custom"),
         ("animation.beziers.<name>", "custom"),
         ("animation.springs.<name>.stiffness", "custom"),
         ("animation.springs.<name>.damping", "custom"),

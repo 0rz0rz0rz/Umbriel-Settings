@@ -13,12 +13,14 @@ local home = require("../pages/home.luau")
 local form = require("../pages/form.luau")
 local entries = require("../pages/entries.luau")
 local maps = require("../pages/maps.luau")
+local shortcuts = require("../pages/shortcuts.luau")
 local keybinds = require("../pages/keybinds.luau")
 local desktop = require("../pages/desktop.luau")
 local review = require("../pages/review.luau")
 local about = require("../pages/about.luau")
 local xkb = require("../pages/xkb.luau")
 local files = require("../pages/files.luau")
+local sourcepicker = require("../pages/sourcepicker.luau")
 local cursors = require("../pages/cursors.luau")
 local icons = require("../pages/icons.luau")
 local iconstore = require("../pages/iconstore.luau")
@@ -111,10 +113,12 @@ function M.create(layout, options)
     end
     if name == "xkb" then return xkb.render(ctx, current) end
     if name == "map" then return maps.render(ctx, current) end
+    if name == "shortcuts" then return shortcuts.render(ctx, current) end
     if name == "keybinds" or name == "keybind" or name == "actions" then return keybinds.render(ctx, current) end
     if name == "folders" or name == "apps" or name == "appPicker" then return desktop.render(ctx, current) end
     if name == "about" then return about.render(ctx, current) end
     if name == "files" then return files.render(ctx, current) end
+    if name == "sourcePicker" then return sourcepicker.render(ctx) end
     if name == "cursorStore" then return cursors.render(ctx) end
     if name == "icons" then return icons.render(ctx) end
     if name == "iconStore" then return iconstore.render(ctx) end
@@ -242,6 +246,7 @@ function M.create(layout, options)
     view.kbRecording = nil
     view.openCursor = nil  -- the cursor theme list (ui/cursor.luau) is a dropdown: it closes with the page
     view.openCurve = nil  -- so is the curve grid (ui/curvepick.luau)
+    view.sc = nil  -- drafts of the Global shortcuts page
     dropProvisional()
     if not keepNotices then notices = {} end
   end
@@ -283,6 +288,7 @@ function M.create(layout, options)
     if kind == "form" then next.name = "form"
     elseif kind == "entries" then next.name = "entries"
     elseif kind == "map" then next.name = "map"
+    elseif kind == "shortcuts" then next.name = "shortcuts"
     elseif kind == "keybinds" then next.name = "keybinds"
     elseif kind == "userdirs" then next.name = "folders"
     elseif kind == "icons" then next.name = "icons"
@@ -495,6 +501,8 @@ function M.create(layout, options)
     storePage.clearBusy(view.cursorStore)  -- the store pages: answers dropped by a close never clear these
     storePage.clearBusy(view.iconStore)
     if view.live and view.live.loading then view.live = nil end
+    view.sources = nil  -- the lists of system values (fonts, devices…) are asked again
+    view.shortcutList = nil  -- the applications Umbriel lists are asked again on the next visit
     if liveOutputs and liveOutputs.loading then liveOutputs = nil end
     if view.shaders then  -- community shaders (pages/shaders.luau): downloads still running answer nobody
       view.shaders.loading, view.shaders.previewBusy, view.shaders.busy = false, false, {}

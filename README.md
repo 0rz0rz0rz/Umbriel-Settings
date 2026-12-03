@@ -26,7 +26,9 @@ files and processes.
 - **Cursor and icon themes**: installed themes with previews, plus the Pling store (cursor themes can be
   downloaded; icon themes are linked).
 - **Keybinds** in groups with conflict marks, a key recorder (app), an action catalog and **Run now**.
-- **Pick from open windows/layers**, keyboard layout picker, file browser, installed-app lists.
+- **Global shortcuts**: the keys applications' registered shortcuts use, with the IDs Umbriel knows as dropdowns.
+- **Dropdowns instead of typing**: names your config defines, fonts, input devices, GPU paths, keyboard models,
+  MIME types, connected outputs; **Pick from open windows/layers**, keyboard layout picker, file browser, installed-app lists.
 - **User folders and default apps** (`user-dirs.dirs`, `mimeapps.list`).
 - **Follows your theme** (Noctalia, qt6ct or KDE colors), including title bars that follow Noctalia's palette.
 

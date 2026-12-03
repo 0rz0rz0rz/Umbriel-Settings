@@ -137,6 +137,7 @@ PATH_HELP = {
     "input.drag_edge_scroll.trigger_zone": "Width of the zone at each end of the layout where a drag starts scrolling, in logical pixels.",
     "input.drag_edge_scroll.delay_ms": "Time the pointer must stay in the zone before scrolling starts; 0 starts at once.",
     "input.drag_edge_scroll.max_speed": "Scroll speed at the outer edge of the zone, in logical pixels per second; it rises from zero at the inner edge.",
+    "input.focus.follows_mouse": "When pointer movement moves keyboard focus: not at all, to the window under the pointer (sloppy), or also after layout and workspace changes (always).",
     "input.focus.follows_mouse_max_scroll": "How far the layout may scroll to reveal a window that focus-follows-mouse picks, in viewport widths; 0 allows only fully visible windows. Unset means no limit.",
 
     # Layout
@@ -188,6 +189,7 @@ PATH_HELP = {
     "window_rule[].match.app_id": REGEX_LIST.format(what="application ID (Wayland app_id or X11 class)"),
     "window_rule[].match.title": REGEX_LIST.format(what="window title"),
     "window_rule[].match.xdg_tag": REGEX_LIST.format(what="XDG toplevel tag the application sets"),
+    "window_rule[].match.output": REGEX_LIST.format(what="output the window is on (connector such as HDMI-A-1, or the monitor descriptor `umbriel outputs` prints)"),
     "window_rule[].match.content_type": "Match the content type the application declares for the window.",
     "window_rule[].match.layout": "Match windows whose workspace uses one of the picked layouts. None picked: any layout.",
     "window_rule[].default_scrolling_column": "Join matching windows into one named column in the scrolling layout.",
@@ -269,3 +271,14 @@ PATH_HELP = {
     "effects.preset.<name>.light.threshold": "Brightness a ring pixel needs before it emits light, 0 to 1.",
     "effects.preset.<name>.radius": CURSOR_EFFECT_RADIUS,
 }
+
+# A [[scratchpad]] takes the same layout keys as a [[workspace]].
+PATH_HELP.update({path.replace("workspace[]", "scratchpad[]", 1): text for path, text in list(PATH_HELP.items())
+                  if path.startswith("workspace[].layout.")})
+PATH_HELP.update({
+    "scratchpad[].modal": "A shown scratchpad holds its output's pointer and keyboard and hides when a window behind it would get them; off keeps it up.",
+    "scratchpad[].sticky": "Keep a shown scratchpad up when its output switches workspace instead of hiding it.",
+    "window_rule[].match.is_fullscreen": "Match fullscreen windows.",
+    "window_rule[].match.is_maximized": "Match maximized windows, including those maximized to the edges.",
+    "window_rule[].border_effect_unfocused": "Override effects.border_unfocused for these windows.",
+})

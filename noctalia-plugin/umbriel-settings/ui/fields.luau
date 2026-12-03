@@ -5,6 +5,7 @@ local format = require("./format.luau")
 local ctrl = require("./controls.luau")
 local cursor = require("./cursor.luau")
 local curvepick = require("./curvepick.luau")
+local sourcepick = require("./sourcepick.luau")
 
 local M = {}
 
@@ -303,6 +304,15 @@ function M.row(ctx, spec)
     controls = cursor.control(ctx, spec, effective)
   elseif kind == "combo" and field.names_from == "curve" then
     controls = curvepick.control(ctx, spec, effective)
+  elseif kind == "combo" and field.choices_from then
+    controls = sourcepick.control(ctx, spec, effective, choiceControl, textControl)
+    if field.picker == "file" then  -- an ICC profile outside the standard folders
+      table.insert(controls, ctrl.browseButton(ctx, spec, function(path)
+        ctx.view.custom[spec.key] = true
+        spec.onSet(path)
+        ctx.bump(spec.key)
+      end))
+    end
   elseif kind == "choice" or kind == "combo" then
     controls = choiceControl(ctx, spec, effective)
     if field.picker == "file" then  -- e.g. an ICC profile next to "none"/"edid": the path becomes the custom value
@@ -324,12 +334,24 @@ function M.row(ctx, spec)
     if placeholder == "empty" or placeholder == "not set" then placeholder = "" end
     if kind == "raw" then placeholder = "TOML value" .. (placeholder ~= "" and (", e.g. " .. placeholder) or "") end
     controls = field.picker == "mode" and ctrl.modeControl(ctx, spec)
+      or field.picker == "workspaces" and ctrl.workspacesControl(ctx, spec, spec.set and spec.value or field.default)
       or textControl(ctx, spec, spec.set and spec.value or nil, placeholder)
     if field.picker == "file" then
       table.insert(controls, ctrl.browseButton(ctx, spec, function(path)
         spec.onSet(path)
         ctx.bump(spec.key)  -- the text box shows the chosen path
       end))
+    end
+    if field.picker == "pattern" then
+      local choose = sourcepick.patternButton(ctx, spec)
+      if choose then table.insert(controls, choose) end
+    end
+    if field.picker == "action" then  -- the Keybinds page's action list
+      table.insert(controls, ui.button({ key = key .. ":pick", text = "Choose…", glyph = "list-search",
+        controlSize = "sm", variant = "outline", tooltip = "Pick from the actions Umbriel knows",
+        onClick = function()
+          ctx.go({ name = "actions", onChosen = function(action) spec.onSet(action); ctx.bump(key) end })
+        end }))
     end
     if field.picker == "xkb" then
       local entry = spec.entry or {}

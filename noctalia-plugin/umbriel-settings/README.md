@@ -62,7 +62,9 @@ noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main
 - **Animation curves**: graphs that play next to Umbriel's easeout; curve settings pick from a grid.
 - **Community shaders** (Effects page): browse, preview, **Use** or **Install**; files land next to your config on save.
 - **Cursor and icon themes** with previews and the Pling store (cursor themes download, icon themes link).
-- **Keybinds** in groups with conflict marks, an action catalog and **Run now**; user folders and default apps.
+- **Keybinds** in groups with conflict marks, an action catalog and **Run now**; **Global shortcuts** (the keys of
+  applications' registered shortcuts); user folders and default apps.
+- **Dropdowns** for names the config defines and values the system lists (fonts, devices, GPUs, MIME types…); typing always works.
 - **Title-bar colors** that follow Noctalia's palette (Colors → Title bar).
 
 | Animation curves | Community shaders |

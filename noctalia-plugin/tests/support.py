@@ -62,6 +62,14 @@ FAKE_UMBRIEL = textwrap.dedent("""\
             print(json.dumps({"event": change, "data": [{"app_id": "b", "title": "y"}]}), flush=True)
         time.sleep(30)
         raise SystemExit(0)
+    if sys.argv[1:] == ["global-shortcuts", "--json"]:
+        if os.environ.get("OLD_UMBRIEL"):
+            print("error: unknown command: global-shortcuts", file=sys.stderr)
+            raise SystemExit(1)
+        print(json.dumps([{"application": "org.example.App", "live": True, "shortcuts": [
+            {"id": "push-to-talk", "description": "Talk", "trigger": "Mod+M", "source": "stored", "conflict": "none",
+             "session": 1, "pending": False}]}]))
+        raise SystemExit(0)
     if sys.argv[1:] == ["keyboard-layouts", "--json"]:
         print(json.dumps({"current_index": 0, "names": ["German"]}))
         raise SystemExit(0)

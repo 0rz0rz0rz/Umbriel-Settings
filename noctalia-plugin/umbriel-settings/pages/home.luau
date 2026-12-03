@@ -4,6 +4,7 @@ local kit = require("../ui/kit.luau")
 local search = require("../lib/search.luau")
 local fields = require("../ui/fields.luau")
 local format = require("../ui/format.luau")
+local shortcutOps = require("../lib/shortcut_ops.luau")
 
 local M = {}
 
@@ -23,6 +24,8 @@ local function pageCounts(store, name)
     for _, eid in ipairs(page.editors) do customized = customized + #store.entryItems(eid) end
   elseif page.kind == "map" then
     for _, eid in ipairs(page.maps) do customized = customized + #store.mapRows(eid) end
+  elseif page.kind == "shortcuts" then
+    for _, eid in ipairs(page.maps) do customized = customized + shortcutOps.count(store.mapRows(eid)) end
   elseif page.kind == "keybinds" then
     customized = store.keybinds and #store.keybinds.rows or 0
   end
@@ -43,7 +46,7 @@ function M.pageChanges(store, name)
     end
   elseif page.kind == "entries" then
     for _, eid in ipairs(page.editors) do changed = changed + store.entryOpCount(eid) end
-  elseif page.kind == "map" then
+  elseif page.kind == "map" or page.kind == "shortcuts" then
     for _, eid in ipairs(page.maps) do changed = changed + store.mapOpCount(eid) end
   elseif page.kind == "keybinds" then
     changed = store.keybindsDirty and 1 or 0
@@ -53,7 +56,7 @@ end
 
 local function countLabel(kind, count)
   if kind == "form" then return kit.plural(count, "customized setting") end
-  if kind == "keybinds" then return kit.plural(count, "shortcut") end
+  if kind == "keybinds" or kind == "shortcuts" then return kit.plural(count, "shortcut") end
   if kind == "map" or kind == "entries" then return kit.plural(count, "entry", "entries") end
   return nil
 end

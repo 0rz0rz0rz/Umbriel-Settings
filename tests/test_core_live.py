@@ -145,7 +145,8 @@ class RunActionTests(unittest.TestCase):
                        '"session-quit"', "'window-close'", "spawn noctalia msg 'session' lock",
                        "spawn sh -c 'noctalia  msg session lock'"):
             self.assertIsNotNone(actions.run_block_reason(action), action)
-        for action in ("window-focus-left", "submap reset", "spawn kitty", "overview-toggle"):
+        self.assertIsNotNone(actions.run_block_reason("spawn-floating noctalia msg session lock"))
+        for action in ("window-focus-left", "submap reset", "spawn kitty", "spawn-floating kitty", "overview-toggle"):
             self.assertIsNone(actions.run_block_reason(action), action)
 
     def test_msg_argv_keeps_the_spawn_command_as_one_word(self):
@@ -154,6 +155,7 @@ class RunActionTests(unittest.TestCase):
                          ["msg", "workspace-focus", "--name", "my ws"])
         self.assertEqual(actions.msg_argv("spawn\tkitty --hold"), ["msg", "spawn", "kitty --hold"])
         self.assertEqual(actions.msg_argv("spawn"), ["msg", "spawn", ""])
+        self.assertEqual(actions.msg_argv("spawn-floating kitty --hold"), ["msg", "spawn-floating", "kitty --hold"])
 
 
 class MetaPickerTests(unittest.TestCase):
@@ -162,13 +164,42 @@ class MetaPickerTests(unittest.TestCase):
             "animation.windows_in.curve": {"type": "string", "format": "curve"},
             "animation.windows_in.effect": {"type": "string", "format": "effect", "default": ""},
             "window_rule[].border_effect": {"type": "string", "format": "effect"},
+            "effects.screen": {"type": "string", "format": "effect", "default": ""},
+            "effects.cursor": {"type": "string", "format": "effect", "default": ""},
+            "output.<name>.screen_cast_effect": {"type": "string", "format": "effect"},
+            "effects.preset.<name>.overlay": {"type": "string", "format": "effect"},
         }
         meta = build_meta(schema)
         fields = meta["fields"]
         self.assertEqual(fields["animation.windows_in.curve"]["names_from"], "curve")
         effect = fields["animation.windows_in.effect"]
-        self.assertEqual((effect["kind"], effect["choices"], effect["names_from"]), ("combo", [""], "effect"))
-        self.assertEqual(fields["window_rule:border_effect"]["names_from"], "effect")
+        self.assertEqual((effect["kind"], effect["choices"], effect["names_from"]), ("combo", [""], "effect:animation"))
+        self.assertEqual(fields["window_rule:border_effect"]["names_from"], "effect:border")
+        self.assertEqual(fields["effects.screen"]["names_from"], "effect:screen")
+        self.assertEqual(fields["effects.cursor"]["names_from"], "effect:cursor")
+        self.assertEqual(fields["output:screen_cast_effect"]["names_from"], "effect:screen")
+        self.assertEqual(fields["effect_preset:overlay"]["names_from"], "effect:window")
+        self.assertEqual(fields["window_rule:default_scratchpad"]["names_from"], "scratchpad")
+        self.assertEqual(fields["window_rule:default_scrolling_column"]["names_from"], "column")
+        workspace = fields["window_rule:default_workspace"]
+        self.assertEqual((workspace["kind"], workspace["names_from"], workspace["choices"][:2]),
+                         ("combo", "workspace", ["1", "2"]))
+        self.assertEqual(fields["appearance.title_bar.font"]["choices_from"], "fonts")
+        self.assertEqual(fields["input.keyboard.model"]["choices_from"], "keyboard-models")
+        self.assertEqual(fields["input_device:name"]["choices_from"], "input-devices")
+        self.assertEqual(fields["drm.ignored_devices"]["choices_from"], "drm-paths")
+        self.assertEqual(fields["drm.ignored_pci_addresses"]["choices_from"], "pci-addresses")
+        self.assertEqual(fields["output:workspaces"]["picker"], "workspaces")
+        output_match = fields["window_rule:match.output"]
+        self.assertEqual((output_match["picker"], output_match["choices_from"]), ("pattern", "output-patterns"))
+        self.assertEqual(fields["window_rule:match.xdg_tag"]["choices_from"], "xdg-tags")
+        self.assertEqual(fields["hot_corners.top_left.action"]["picker"], "action")
+        self.assertEqual(fields["effect_pool:choose"]["names_from"], "preset")
+        self.assertEqual(fields["output:color_profile"]["choices_from"], "icc-profiles")
+        self.assertEqual(fields["output:color_profile"]["choices"], ["none", "edid"])
+        self.assertIn("top_left", meta["actions"]["anchors"])
+        self.assertEqual(fields["events.lid_close"]["picker"], "file")
+        self.assertEqual(fields["scratchpad:spawn_when_empty"]["file"]["command"], True)
         self.assertEqual(fields["input.keyboard.variant"]["xkb"], "variant")
         self.assertEqual(fields["input_device:options"]["picker"], "xkb")
         self.assertNotIn("picker", fields["input.keyboard.model"])

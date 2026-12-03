@@ -1,4 +1,4 @@
-"""What the running compositor reports (outputs, open windows, layer surfaces, keyboard layout), for pickers."""
+"""What the running compositor reports (outputs, windows, layer surfaces, keyboard layout, shortcuts), for pickers."""
 
 import json
 import os
@@ -59,6 +59,32 @@ def open_layers(timeout=5):
     for entry in found.values():
         entry["pattern"] = regex_literal(entry["namespace"])
     return sorted(found.values(), key=lambda item: item["namespace"].casefold())
+
+
+def global_shortcuts(timeout=5):
+    """[{app, live, shortcuts: [{id, description, trigger, source, conflict}]}] from `umbriel global-shortcuts --json`:
+    the applications that registered (or were approved for) global shortcuts, sorted by id. A compositor that
+    started before this Umbriel was installed doesn't know the command: that is a readable RuntimeError."""
+    try:
+        data = run_umbriel_json(["global-shortcuts", "--json"], timeout)
+    except RuntimeError as error:
+        if "unknown command" in str(error):
+            raise RuntimeError("The running Umbriel doesn't list global shortcuts yet. "
+                               "Log out and back in to use the newly installed version.") from None
+        raise
+    found = []
+    for application in _objects(data, "global-shortcuts --json"):
+        name = application.get("application")
+        if not isinstance(name, str) or not name:
+            continue
+        entries = []
+        for shortcut in application.get("shortcuts") if isinstance(application.get("shortcuts"), list) else []:
+            if not isinstance(shortcut, dict) or not isinstance(shortcut.get("id"), str) or not shortcut["id"]:
+                continue
+            entries.append({key: shortcut[key] if isinstance(shortcut.get(key), str) else ""
+                            for key in ("id", "description", "trigger", "source", "conflict")})
+        found.append({"app": name, "live": application.get("live") is True, "shortcuts": entries})
+    return sorted(found, key=lambda item: item["app"].casefold())
 
 
 def focused_window(timeout=5):

@@ -12,7 +12,7 @@ import tomllib
 
 import tomlkit
 
-from . import community_shaders, cursor_download, entry_ops, keybinds, toolkit_settings, values
+from . import community_shaders, cursor_download, entry_ops, keybinds, shortcuts, toolkit_settings, values
 from .backups import create_backup_snapshot
 from .fields import TABS
 from .included import included_names
@@ -153,7 +153,7 @@ class ConfigSession:
                 })
             editors[eid] = items
         maps = {
-            eid: [
+            eid: shortcuts.rows(doc) if spec[3] == "nested" else [
                 [str(name), str(py(value)) if spec[3] == "string" else totext(value)]
                 for name, value in entry_ops.map_rows(doc, eid)
             ]
@@ -202,7 +202,10 @@ class ConfigSession:
                 raise ValueError("Invalid map operation.")
             entry_ops.apply_map_op(doc, op["editor"], op)
             page = entry_ops.MAP_EDITORS[op["editor"]][0]
-            summary.append({"page": page, "label": f"{op.get('op')} {op.get('name')}"})
+            label = f"{op.get('op')} {op.get('name')}"
+            if op["editor"] == shortcuts.EDITOR_ID and op.get("key"):
+                label += f" / {op['key']}" + (f" = {op.get('value') or 'disabled'}" if op.get("op") == "set" else "")
+            summary.append({"page": page, "label": label})
 
         locks = None
         binds = changes.get("keybinds")

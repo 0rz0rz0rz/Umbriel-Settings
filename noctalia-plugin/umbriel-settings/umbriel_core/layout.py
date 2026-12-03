@@ -112,7 +112,7 @@ CONFIG_LAYOUT = [
     ("animation", ["animation"]),
     ("effects", ["effects"]),
     ("hot corners", ["hot_corners"]),
-    ("keybinds", ["keybinds"]),
+    ("keybinds", ["keybinds", "global_shortcuts"]),
     ("window rules", ["window_rule"]),
     ("layer rules", ["layer_rule"]),
     ("workspace rules", ["workspace"]),

@@ -24,13 +24,20 @@ local function shaderNames(store, add)
     end
   end
 end
-local function entryNames(store, add, eid, field)
+-- `only` = { field, value }: just the entries whose `field` equals `value` (effect presets of one kind)
+local function entryNames(store, add, eid, field, only)
   for _, item in ipairs(store.entryItems(eid)) do
-    if field then add(item.values and item.values[field]) else add(item.name) end
+    if not only or (item.values and item.values[only[1]] == only[2]) then
+      if field then add(item.values and item.values[field]) else add(item.name) end
+    end
   end
   includedNames(store, add, eid)
 end
-function M.named(store, kind, base, extra)
+function M.named(store, fullKind, base, extra)
+  -- "effect:<kind>" = presets and pools of that kind (animation: presets only, pools can't animate)
+  local kind, only = fullKind, nil
+  local main, sub = string.match(fullKind, "^(%a+):(%a+)$")
+  if main then kind, only = main, sub end
   local c = namedCache
   if c.serial ~= store.serial or c.state ~= store.state or c.entries ~= store.entries or c.maps ~= store.maps
      or c.keybinds ~= store.keybinds or c.entryOps ~= #store.entryOps or c.mapOps ~= #store.mapOps
@@ -38,7 +45,7 @@ function M.named(store, kind, base, extra)
     namedCache = { serial = store.serial, state = store.state, entries = store.entries, maps = store.maps, keybinds = store.keybinds,
                    entryOps = #store.entryOps, mapOps = #store.mapOps, shaders = store.shaderPresets, lists = {} }
   end
-  local cached = namedCache.lists[kind]
+  local cached = namedCache.lists[fullKind]
   if cached and cached.base == base and cached.extra == extra then return cached.list end
   local list, seen = {}, {}
   local function add(name)
@@ -57,9 +64,12 @@ function M.named(store, kind, base, extra)
     end
     for _, choice in ipairs(base or {}) do add(choice) end  -- after the config's own: the built-ins are many
   elseif kind == "effect" then
-    entryNames(store, add, "effect_preset")
+    entryNames(store, add, "effect_preset", nil, only and { "kind", only })
+    shaderNames(store, add)  -- the kind of a shader's presets is only known once it is in use
+    if only ~= "animation" then entryNames(store, add, "effect_pool", nil, only and { "kind", only }) end
+  elseif kind == "preset" then  -- presets only, as a pool lists them ("preset:<kind>": that kind)
+    entryNames(store, add, "effect_preset", nil, only and { "kind", only })
     shaderNames(store, add)
-    entryNames(store, add, "effect_pool")
   elseif kind == "pool" then
     entryNames(store, add, "effect_pool")
   elseif kind == "output" then
@@ -67,12 +77,14 @@ function M.named(store, kind, base, extra)
     for _, name in ipairs(extra or {}) do add(name) end
   elseif kind == "scratchpad" then
     entryNames(store, add, "scratchpad", "name")
+  elseif kind == "column" then
+    entryNames(store, add, "window_rule", "default_scrolling_column")
   elseif kind == "workspace" then
     entryNames(store, add, "workspace", "name")
   elseif kind == "submap" then
     for _, row in ipairs((store.keybinds or {}).rows or {}) do add(row.opts and row.opts.submap) end
   end
-  namedCache.lists[kind] = { base = base, extra = extra, list = list }
+  namedCache.lists[fullKind] = { base = base, extra = extra, list = list }
   return list
 end
 

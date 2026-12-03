@@ -83,6 +83,15 @@ VRR_MODES = {
     "always": "Keep adaptive sync on whenever the display supports it.",
     "fullscreen": "Use adaptive sync while the active workspace has a fullscreen window.",
 }
+OUTPUT_VRR_MODES = {
+    **VRR_MODES,
+    "fullscreen_any": "Use adaptive sync while any fullscreen window is shown on the output, on any workspace.",
+}
+FOLLOWS_MOUSE = {
+    "off": "Focus changes only by click, keybind or new window.",
+    "sloppy": "Moving onto a window focuses it; focus given elsewhere (keybind, new window) stays until the pointer moves.",
+    "always": "Like sloppy, and focus also follows the pointer after layout and workspace changes without moving it.",
+}
 HDR_MODES = {
     "off": "Keep the output in SDR.",
     "on": "Keep the output in HDR.",
@@ -212,7 +221,9 @@ VALUE_HELP = {
         "flipped-180": "Mirrored, then rotated by 180°.",
         "flipped-270": "Mirrored, then rotated by 270°.",
     },
-    **_shared(VRR_MODES, "output.<name>.vrr", "window_rule[].vrr"),
+    **_shared(VRR_MODES, "window_rule[].vrr"),
+    "output.<name>.vrr": OUTPUT_VRR_MODES,
+    "input.focus.follows_mouse": FOLLOWS_MOUSE,
     **_shared(HDR_MODES, "output.<name>.hdr", "window_rule[].hdr"),
     "output.<name>.sdr_transfer": {
         "gamma22": "Gamma 2.2, keeping the familiar SDR look.",
@@ -251,6 +262,9 @@ VALUE_HELP = {
     },
     "window_rule[].default_position.anchor": ANCHORS,
 }
+
+VALUE_HELP.update({path.replace("workspace[]", "scratchpad[]", 1): table for path, table in list(VALUE_HELP.items())
+                   if path.startswith("workspace[].layout.")})
 
 # Schema values that aren't a choice in the UI (typed in a text box), so they need no line of their own.
 WITHOUT_VALUE_HELP = {"output.<name>.workspaces"}

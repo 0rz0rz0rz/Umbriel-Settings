@@ -44,6 +44,16 @@ class FromUiTests(unittest.TestCase):
         self.assertEqual(from_ui(F("Open on workspace", "default_workspace", "raw", 1, None, True), '"music"'),
                          "music")
 
+    def test_a_number_or_a_name_is_written_as_the_one_it_looks_like(self):
+        field = F("Open on workspace", "default_workspace", "namenum", 1, None, True)
+        self.assertEqual(from_ui(field, " 2 "), 2)
+        self.assertEqual(from_ui(field, "music"), "music")
+        self.assertEqual(from_ui(field, "2nd"), "2nd")
+        self.assertEqual((to_ui(field, 3), to_ui(field, "music")), ("3", "music"))
+        for bad in ("", "  ", None, 4):
+            with self.assertRaises(ValueError):
+                from_ui(field, bad)
+
     def test_numbers_respect_kind_and_schema_bounds(self):
         width = F("Border width", "border_width", "int", 2)
         self.assertEqual(from_ui(width, 4.0), 4)
@@ -280,7 +290,8 @@ class KeybindCheckTests(unittest.TestCase):
 
     def test_incomplete_actions_are_rejected(self):
         keybinds.check_action("Super+Return", "spawn kitty")
-        for action in ("spawn", "spawn <cmd...>", "focus <direction>"):
+        keybinds.check_action("Super+Return", "spawn-floating kitty")
+        for action in ("spawn", "spawn <cmd...>", "focus <direction>", "spawn-floating", "spawn-floating <cmd...>"):
             with self.subTest(action=action), self.assertRaises(ValueError):
                 keybinds.check_action("Super+X", action)
 

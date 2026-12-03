@@ -1,11 +1,6 @@
 """Declarative setting definitions: Field, section specs, and rule groupings."""
 
 
-from .actions import (
-    ACTION_TEMPLATES,
-)
-
-
 class Field:
     """Describes one setting: label, TOML path, widget kind, default, extra options and whether it is optional."""
     def __init__(self, label, path, kind, default, extra, opt):
@@ -33,6 +28,7 @@ LAYOUTS = ["scrolling", "dwindle", "master", "stacking"]
 EXITS_FULLSCREEN = ["tiled", "floating", "pinned", "all"]
 TITLE_BAR_BUTTONS = ["minimize", "maximize", "close"]
 VRR = ["disabled", "always", "fullscreen"]
+OUTPUT_VRR = VRR + ["fullscreen_any"]
 HDR = ["off", "on", "auto", "fullscreen"]
 ACCEL = ["flat", "adaptive"]
 
@@ -156,6 +152,7 @@ TABS["Appearance"] = [
     ]),
     ("Blur", [
         F("Enabled", "appearance.blur.enabled", "bool", True, None, True),
+        F("Honor client blur requests", "appearance.blur.client_requests", "bool", True, None, True),
         F("Optimized (shared cache)", "appearance.blur.optimized", "bool", True, None, True),
         F("Passes", "appearance.blur.passes", "int", 2, (0, 8), True),
         F("Radius", "appearance.blur.radius", "int", 5, (0, 100), True),
@@ -289,6 +286,7 @@ TABS["Input"] = [
         F("Hardware cursor", "input.cursor.hardware_cursor", "bool", True, None, True),
         F("Follows keyboard focus", "input.cursor.follows_focus", "bool", False, None, True),
         F("Hide when typing", "input.cursor.hide_when_typing", "bool", False, None, True),
+        F("Hide on touch", "input.cursor.hide_on_touch", "bool", True, None, True),
         F("Hide after inactivity (ms, 0 = never)", "input.cursor.hide_timeout_ms", "int", 0, (0, 3600000), True),
     ]),
     ("Drag edge scroll", [
@@ -298,9 +296,10 @@ TABS["Input"] = [
         F("Max speed (px/s)", "input.drag_edge_scroll.max_speed", "float", 1500.0, (1.0, 100000.0), True),
     ]),
     ("Focus", [
-        F("Focus follows mouse", "input.focus.follows_mouse", "bool", False, None, True),
+        F("Focus follows mouse", "input.focus.follows_mouse", "choice", "off", ["off", "sloppy", "always"], True),
         F("Max scroll to reveal (viewports)", "input.focus.follows_mouse_max_scroll", "float", 0.5, (0.0, 100.0), True),
         F("Hover raises window", "input.focus.hover_raises", "bool", True, None, True),
+        F("Refocus raises window", "input.focus.refocus_raises", "bool", True, None, True),
     ]),
 ]
 
@@ -341,7 +340,7 @@ for _c in ("top_left", "top_right", "bottom_left", "bottom_right"):
     TABS["Workspaces"].append((f"Hot corner: {_c.replace('_', ' ')}", [
         F("Enabled", f"hot_corners.{_c}.enabled", "bool", False, None, True),
         F("Delay (ms)", f"hot_corners.{_c}.delay_ms", "int", 500, (0, 10000), True),
-        F("Action (pick or type)", f"hot_corners.{_c}.action", "combo", "", ACTION_TEMPLATES, True),
+        F("Action (pick or type)", f"hot_corners.{_c}.action", "str", "", None, True),
     ]))
 
 TABS["Animation"] = [
@@ -357,8 +356,7 @@ TABS["Animation"] = [
         A("windows_out.style", "Style", "choice", "popin", ["fade", "slide", "popin", "zoom"]),
         A("windows_out.scale", "Scale (popin)", "float", 0.8, (0.1, 1.0))]),
     anim("windows_move", "Windows moving", "spring:1,800"),
-    anim("windows_resize", "Windows resizing", "spring:1,900", effect=False, extras=[
-        A("windows_resize.wait_for_redraw", "Wait for redraw", "bool", False)]),
+    anim("windows_resize", "Windows resizing", "spring:1,900", effect=False),
     anim("windows_opacity", "Window opacity and blur", "spring:1,900", effect=False),
     anim("workspaces", "Workspace switching", "spring:1,800", extras=[
         A("workspaces.style", "Style", "choice", "slide", ["slide", "reveal"])]),
@@ -396,6 +394,7 @@ TABS["Animation"] = [
 
 MATCH_BOOLS = [("focused", "is_focused"), ("floating", "is_floating"), ("maximized to edges", "is_maximized_to_edges"),
                ("pinned", "is_pinned"), ("in scratchpad", "is_scratchpad"), ("only tiled window", "is_alone"),
+               ("fullscreen", "is_fullscreen"), ("maximized", "is_maximized"),
                ("only window on workspace", "is_only_window"), ("is dialog", "is_dialog"),
                ("is cast target", "is_cast_target"), ("at startup (first 60 s)", "at_startup")]
 
@@ -403,11 +402,12 @@ WINDOW_RULE = (
     [F("app_id (regex or [array])", "match.app_id", "strorlist", "", None, True),
      F("title (regex or [array])", "match.title", "strorlist", "", None, True),
      F("xdg_tag (regex or [array])", "match.xdg_tag", "strorlist", "", None, True),
+     F("output (regex or [array])", "match.output", "strorlist", "", None, True),
      F("content_type", "match.content_type", "choice", "none", ["none", "photo", "video", "game"], True),
      F("layout", "match.layout", "enumset", None, LAYOUTS, True)]
     + [F("Match " + lbl, "match." + k, "bool", True, None, True) for lbl, k in MATCH_BOOLS]
     + [F("Open on output", "default_output", "str", "", None, True),
-       F("Open on workspace (2 or \"NAME\")", "default_workspace", "raw", 1, None, True),
+       F("Open on workspace", "default_workspace", "namenum", 1, None, True),
        F("Open in scratchpad", "default_scratchpad", "str", "", None, True),
        F("Open fullscreen", "default_fullscreen", "bool", True, None, True),
        F("Open floating", "default_floating", "bool", True, None, True),
@@ -426,9 +426,10 @@ WINDOW_RULE = (
        F("Floating position", "default_position", "table", {"x": 0, "y": 0, "anchor": "center"}, ("x", "y", "anchor"), True),
        F("Opacity", "opacity", "float", 1.0, (0.0, 1.0), True),
        F("Dim behind", "dim_behind", "float", 0.0, (0.0, 1.0), True),
+       F("Border effect when unfocused", "border_effect_unfocused", "bool", False, None, True),
        F("Blur", "blur", "bool", True, None, True),
        F("Blur popups", "blur_popups", "bool", True, None, True),
-       F("Blur ignore alpha", "blur_ignore_alpha", "float", 0.5, (0.0, 1.0), True),
+       F("Blur ignore alpha", "blur_ignore_alpha", "float", 0.4, (0.0, 1.0), True),
        F("Blur optimized", "blur_optimized", "bool", True, None, True),
        F("Confine pointer", "confine_pointer", "bool", False, None, True),
        F("Touchpad scroll factor", "touchpad_scroll_factor", "float", 1.0, (0.1, 10.0), True),
@@ -457,7 +458,7 @@ LAYER_RULE = [
     F("Match at startup (first 60 s)", "match.at_startup", "bool", True, None, True),
     F("Blur", "blur", "bool", True, None, True),
     F("Blur popups", "blur_popups", "bool", True, None, True),
-    F("Blur ignore alpha", "blur_ignore_alpha", "float", 0.5, (0.0, 1.0), True),
+    F("Blur ignore alpha", "blur_ignore_alpha", "float", 0.4, (0.0, 1.0), True),
     F("Blur optimized", "blur_optimized", "bool", True, None, True),
     F("Dim behind", "dim_behind", "float", 0.0, (0.0, 1.0), True),
 ]
@@ -488,7 +489,7 @@ OUTPUT = [
     F("Scale", "scale", "float", 1.0, (0.25, 4.0), True),
     F("Transform", "transform", "choice", "normal",
       ["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"], True),
-    F("VRR", "vrr", "choice", "disabled", VRR, True),
+    F("VRR", "vrr", "choice", "disabled", OUTPUT_VRR, True),
     F("Tearing", "tearing", "bool", False, None, True),
     F("Direct scanout", "direct_scanout", "bool", True, None, True),
     F("HDR", "hdr", "choice", "off", HDR, True),
@@ -535,7 +536,9 @@ INPUT_DEVICE = [
 SCRATCHPAD = [F("Name", "name", "str", "", None, True),
               F("Spawn when empty (command)", "spawn_when_empty", "str", "", None, True),
               F("Keep window size proportional across monitors", "proportional_size", "bool", False, None, True),
-              F("Hide when empty", "hide_when_empty", "bool", False, None, True)]
+              F("Hide when empty", "hide_when_empty", "bool", False, None, True),
+              F("Hide when a window behind it is used", "modal", "bool", True, None, True),
+              F("Stay up across workspace switches", "sticky", "bool", False, None, True)]
 
 EFFECT_KINDS = ["animation", "border", "window", "screen", "cursor"]
 EFFECT_PRESET_GROUPS = [
@@ -560,7 +563,7 @@ EFFECT_PRESET_GROUPS = [
 EFFECT_POOL_GROUPS = [
     ("Pool", [
         F("Kind", "kind", "choice", "window", ["border", "window", "screen", "cursor"]),
-        F("Preset names (TOML array)", "choose", "raw", [], None),
+        F("Preset names", "choose", "list", [], None),
         F("Selection policy", "selection", "choice", "unused_first",
           ["unused_first", "round_robin", "random"], True),
     ]),
@@ -599,6 +602,9 @@ WORKSPACE_RULE_GROUPS = regroup(WORKSPACE_RULE, [
     ("Tab groups", lambda p: "tabs" in p),
     ("Layout", lambda p: True),
 ])
+# A scratchpad takes the same layout keys as a [[workspace]] (Umbriel defaults it to stacking when no mode is set).
+SCRATCHPAD_LAYOUT_GROUPS = [(t if t != "Layout" else "Layout (as in workspace rules)", fs)
+                            for t, fs in WORKSPACE_RULE_GROUPS if t != "Identity"]
 OUTPUT_GROUPS = regroup(OUTPUT, [
     ("Basics", lambda p: p[0] in ("enabled", "focus_at_startup", "mode", "position", "scale", "transform")),
     ("Display features (VRR, HDR, ...)",
@@ -614,7 +620,7 @@ NAV_SECTIONS = [
     ("Basics", ["General"]),
     ("Look", ["Appearance", "Colors", "Animation", "Animation curves", "Effects"]),
     ("Behavior", ["Input", "Layout", "Workspaces"]),
-    ("Bindings", ["Keybinds"]),
+    ("Bindings", ["Keybinds", "Global shortcuts"]),
     ("Rules and devices", ["Window rules", "Layer rules", "Workspace rules", "Outputs",
                            "Scratchpads", "Input devices", "Security rules", "Environment"]),
 ]
@@ -628,18 +634,19 @@ ENTRY_EDITORS = {
     "workspace": ("Workspace rules", "[[workspace]]", "workspace", "aot", WORKSPACE_RULE_GROUPS, True),
     "security_context_rule": ("Security rules", "[[security_context_rule]]", "security_context_rule", "aot",
                               [("Security context rule", SECURITY_RULE)], False),
-    "scratchpad": ("Scratchpads", "[[scratchpad]]", "scratchpad", "aot", [("Scratchpad", SCRATCHPAD)], False),
+    "scratchpad": ("Scratchpads", "[[scratchpad]]", "scratchpad", "aot", [("Scratchpad", SCRATCHPAD)] + SCRATCHPAD_LAYOUT_GROUPS, False),
     "input_device": ("Input devices", "[[input.device]]", "input.device", "aot",
                      [("Device override", INPUT_DEVICE)], False),
     "effect_preset": ("Effects", "Effect presets", "effects.preset", "map", EFFECT_PRESET_GROUPS, True),
     "effect_pool": ("Effects", "Effect pools", "effects.pool", "map", EFFECT_POOL_GROUPS, True),
 }
 
-# id: (page, title, TOML path, value kind: "string" | "array" | "table")
+# id: (page, title, TOML path, value kind: "string" | "array" | "table" | "nested" = application -> shortcut -> chord)
 MAP_EDITORS = {
     "environment": ("Environment", "Environment variables", "environment", "string"),
     "beziers": ("Animation curves", "Named Bézier curves", "animation.beziers", "array"),
     "springs": ("Animation curves", "Named spring curves", "animation.springs", "table"),
+    "global_shortcuts": ("Global shortcuts", "Application shortcuts", "global_shortcuts", "nested"),
 }
 
 # Curve names Umbriel knows (src/core/animation.cpp); it matches names lowercased without "_", "-" and spaces, and a

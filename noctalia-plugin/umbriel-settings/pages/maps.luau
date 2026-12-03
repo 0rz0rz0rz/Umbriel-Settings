@@ -94,16 +94,13 @@ local function builtins(ctx)
   return rows
 end
 
-local RESERVED = {
-  WAYLAND_DISPLAY = true, WAYLAND_SOCKET = true, DISPLAY = true, UMBRIEL_SOCKET = true, LIBEI_SOCKET = true,
-  XDG_CURRENT_DESKTOP = true, XDG_SESSION_DESKTOP = true, XDG_SESSION_TYPE = true,
-}
-
 local function check(store, eid, name, from)
   if name == "" then return "Enter a name." end
   if eid == "environment" then
     if not string.match(name, "^[%a_][%w_]*$") then return "“" .. name .. "” is not a valid variable name." end
-    if RESERVED[name] then return name .. " is managed by Umbriel and cannot be set here." end
+    for _, reserved in ipairs(store.meta.maps[eid].reserved or {}) do
+      if reserved == name then return name .. " is managed by Umbriel and cannot be set here." end
+    end
   end
   if name ~= from then
     for _, row in ipairs(store.mapRows(eid)) do

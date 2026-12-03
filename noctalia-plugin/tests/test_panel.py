@@ -63,7 +63,8 @@ class PanelHarnessTests(ConfigTestCase):
                                ("shaders_test.lua", "shaders ok"), ("recovery_test.lua", "recovery ok"),
                                ("cursor_store_test.lua", "cursor store ok"),
                                ("cursor_themes_test.lua", "cursor themes ok"), ("icons_test.lua", "icons ok"),
-                               ("icon_store_test.lua", "icon store ok")):
+                               ("icon_store_test.lua", "icon store ok"), ("shortcuts_test.lua", "shortcuts ok"),
+                               ("sources_test.lua", "sources ok")):
             with self.subTest(script=script):
                 self.run_lua(script, fixtures, marker)
 

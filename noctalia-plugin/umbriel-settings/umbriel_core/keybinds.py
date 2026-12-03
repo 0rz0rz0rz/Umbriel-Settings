@@ -6,7 +6,7 @@ import re
 
 import tomlkit
 
-from .actions import ACTION_INFO, REQUIRED_ARG_ACTIONS
+from .actions import ACTION_INFO, REQUIRED_ARG_ACTIONS, SPAWN_ACTIONS
 from .paths import LOCK_FILE_NAME, write_text_file
 from .tomlops import MISSING, ensure_table, getp, header_re
 
@@ -129,9 +129,9 @@ def check_shortcut_conflicts(keys):
 def check_action(key, action):
     """Raise ValueError when an action is incomplete (bare spawn, leftover <arg>, missing argument)."""
     words = action.split()
-    if words and words[0] == "spawn" and (len(words) == 1 or action.strip() == "spawn <cmd...>"):
-        raise ValueError(f'Keybind "{key}": write a command after "spawn".')
-    if re.search(r"<[^>]+>", action) and words and words[0] != "spawn":
+    if words and words[0] in SPAWN_ACTIONS and (len(words) == 1 or action.strip() == f"{words[0]} <cmd...>"):
+        raise ValueError(f'Keybind "{key}": write a command after "{words[0]}".')
+    if re.search(r"<[^>]+>", action) and words and words[0] not in SPAWN_ACTIONS:
         raise ValueError(f'Keybind "{key}": "{action}" still needs its argument (replace the <...> part).')
     if len(words) == 1 and words[0] in REQUIRED_ARG_ACTIONS:
         raise ValueError(f'Keybind "{key}": "{action}" needs an argument, e.g. "{ACTION_INFO[words[0]][0]}".')

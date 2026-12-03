@@ -5,6 +5,7 @@ local kit = require("./kit.luau")
 local format = require("./format.luau")
 local displays = require("../lib/displays.luau")
 local files = require("../pages/files.luau")
+local sourcepick = require("./sourcepick.luau")
 
 local M = {}
 
@@ -157,6 +158,9 @@ end
 
 -- Mode of a connected output (meta `picker = "mode"`): Resolution and Refresh rate from the modes Umbriel
 -- reports. nil (a text box instead) when the entry's output isn't connected or reports no modes.
+-- Umbriel picks the mode itself for these (output `mode` keywords).
+local AUTO_MODES = { { "highest_refresh", "Highest refresh rate" }, { "highest_resolution", "Highest resolution" } }
+
 local function modeControl(ctx, spec)
   local entry = spec.entry
   if not entry or entry.editor ~= "output" then return nil end
@@ -173,9 +177,16 @@ local function modeControl(ctx, spec)
     table.insert(resOptions, res.label)
     if w and res.width == w and res.height == h then chosen = i end
   end
+  local auto = nil
+  for _, mode in ipairs(AUTO_MODES) do
+    table.insert(resOptions, mode[2] .. " (automatic)")
+    if value == mode[1] then auto = #resOptions - 1 end
+  end
   local resIndex = 0
   if chosen then
     resIndex = chosen
+  elseif auto then
+    resIndex = auto
   elseif value ~= nil then
     table.insert(resOptions, tostring(value) .. " (not reported)")
     resIndex = #resOptions - 1
@@ -191,6 +202,9 @@ local function modeControl(ctx, spec)
         if spec.onUnset then spec.onUnset(); ctx.render() end
       elseif resolutions[i] then
         write(resolutions[i], resolutions[i].rates[1].text)
+      elseif AUTO_MODES[i - #resolutions] then
+        spec.onSet(AUTO_MODES[i - #resolutions][1])
+        ctx.render()
       end
     end })
   local res = chosen and resolutions[chosen] or nil
@@ -207,6 +221,8 @@ local function modeControl(ctx, spec)
       table.insert(rateOptions, string.format("%g Hz (not reported)", rate))
       rateIndex = #rateOptions - 1
     end
+  elseif auto then
+    rateOptions = { "Automatic" }
   else  -- unset: Umbriel uses the preferred mode
     local _, _, preferredRate = displays.parseMode(displays.preferredText(display.live))
     rateOptions = { preferredRate and string.format("%g Hz", preferredRate) or "Refresh rate" }
@@ -219,6 +235,50 @@ local function modeControl(ctx, spec)
       elseif res.rates[i] then write(res, res.rates[i].text) end
     end })
   return { resSelect, rateSelect }
+end
+
+-- Output `workspaces` (meta `picker = "workspaces"`; the value is TOML text): "dynamic", a count, or a list of
+-- names. A select for which one, then the number or the comma-separated names.
+local WORKSPACE_MODES = { "Dynamic", "Fixed number", "Named workspaces" }
+local function workspaceNames(text)
+  local names = {}
+  for part in string.gmatch(string.sub(text, 2, -2) .. ",", "([^,]*),") do
+    local name = noctalia.string.trim(part)
+    name = string.match(name, '^"(.*)"$') or string.match(name, "^'(.*)'$") or name
+    if name ~= "" then table.insert(names, name) end
+  end
+  return names
+end
+local function quoteName(name)
+  return '"' .. string.gsub(string.gsub(name, "\\", "\\\\"), '"', '\\"') .. '"'
+end
+local function workspacesControl(ctx, spec, effective)
+  local key = spec.key
+  local text = type(effective) == "string" and noctalia.string.trim(effective) or ""
+  local mode = 1
+  if string.match(text, "^%d+$") then mode = 2 elseif string.sub(text, 1, 1) == "[" then mode = 3 end
+  local select = ui.select({ key = key .. ":select", options = WORKSPACE_MODES, selectedIndex = mode - 1, flexGrow = 1,
+    controlSize = "sm", onChange = function(value)
+      local chosen = (tonumber(value) or 0) + 1
+      if chosen == mode then return end
+      spec.onSet(chosen == 1 and '"dynamic"' or chosen == 2 and "4" or '["A", "B"]')
+      ctx.bump(key)
+      ctx.render()
+    end })
+  if mode == 1 then return { select } end
+  if mode == 2 then
+    return { select, ui.input({ key = key .. ":count:" .. ctx.gen(key), value = text, width = 80, controlSize = "sm",
+      placeholder = "Count", onChange = function(typed)
+        typed = noctalia.string.trim(typed)
+        if string.match(typed, "^%d+$") then spec.onSet(tostring(math.floor(tonumber(typed)))) end
+      end }) }
+  end
+  return { select, ui.input({ key = key .. ":names:" .. ctx.gen(key), value = table.concat(workspaceNames(text), ", "),
+    flexGrow = 1, controlSize = "sm", placeholder = "Names, separated by commas", onChange = function(typed)
+      local quoted = {}
+      for _, name in ipairs(workspaceNames("[" .. typed .. "]")) do table.insert(quoted, quoteName(name)) end
+      spec.onSet("[" .. table.concat(quoted, ", ") .. "]")
+    end }) }
 end
 
 -- Browse… for path fields (meta `picker = "file"`): `onChosen(value)` gets the chosen file; a `command` field
@@ -275,9 +335,25 @@ local function listRows(ctx, spec, effective)
     spec.onSet(next)
     ctx.render()
   end
+  -- rows that pick a name the config defines (a pool's presets, of the pool's kind): a select per row
+  local named = nil
+  if spec.field.names_from and not values then
+    local kind = spec.field.names_from
+    local entry = spec.entry and ctx.store.entryItems(spec.entry.editor)[spec.entry.index]
+    local sort = entry and entry.values and entry.values.kind
+    named = ctx.store.namedChoices(type(sort) == "string" and sort ~= "" and (kind .. ":" .. sort) or kind, nil, nil)
+    if #named == 0 then named = nil end  -- nothing defined yet: plain text rows
+  end
   for index, item in ipairs(items) do
     local editor
-    if values then
+    if named then
+      local options, selected = choiceOptions(named, nil, item)
+      editor = ui.select({ key = key .. ":item:" .. index .. ":select", options = options, selectedIndex = selected,
+                           flexGrow = 1, controlSize = "sm", onChange = function(text)
+                             local chosen = named[(tonumber(text) or 0) + 1]
+                             if chosen ~= nil then set(index, chosen) end
+                           end })
+    elseif values then
       local free, freeLabels = unused(index)
       local options, selected = choiceOptions(free, freeLabels, item)
       editor = ui.select({ key = key .. ":item:" .. index .. ":select", options = options, selectedIndex = selected,
@@ -307,6 +383,14 @@ local function listRows(ctx, spec, effective)
   end
   local nextValue = ""
   if values then nextValue = unused(nil)[1] end  -- nil once every value is in the list
+  if named then nextValue = named[1] end  -- the first preset not listed yet, else the first
+  if named then
+    for _, name in ipairs(named) do
+      local listed = false
+      for _, item in ipairs(items) do if item == name then listed = true end end
+      if not listed then nextValue = name; break end
+    end
+  end
   local addRow = {
     ui.button({ key = key .. ":add-button", text = "Add", glyph = "plus", controlSize = "sm", variant = "outline",
                 enabled = nextValue ~= nil, onClick = function()
@@ -315,6 +399,10 @@ local function listRows(ctx, spec, effective)
                 end }),
   }
   if spec.field.picker == "file" then table.insert(addRow, browseButton(ctx, spec, append)) end
+  if spec.field.choices_from then  -- GPU paths and PCI addresses the system lists
+    local choose = sourcepick.chooseButton(ctx, key, spec.field.choices_from, append)
+    if choose then table.insert(addRow, choose) end
+  end
   table.insert(rows, ui.row({ key = key .. ":add", gap = 6 }, addRow))
   return rows
 end
@@ -398,6 +486,7 @@ M.slider = slider
 M.sliding = sliding
 M.tableControl = tableControl
 M.modeControl = modeControl
+M.workspacesControl = workspacesControl
 M.browseButton = browseButton
 M.listRows = listRows
 M.valuesControl = valuesControl

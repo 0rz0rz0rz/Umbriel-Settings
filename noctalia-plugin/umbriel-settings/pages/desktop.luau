@@ -2,6 +2,7 @@
 -- User folders (user-dirs.dirs) and default applications (mimeapps.list), with a searchable app picker.
 local kit = require("../ui/kit.luau")
 local files = require("../pages/files.luau")
+local sourcepick = require("../ui/sourcepick.luau")
 
 local M = {}
 
@@ -173,6 +174,9 @@ local function appsPage(ctx)
         if err then ctx.flash(err.error, "warning") else addMime(data.mime) end
       end)
     end))
+  -- every type the system's MIME database knows, as a list to pick from
+  local knownTypes = sourcepick.chooseButton(ctx, "mimeAdd", "mime-types", addMime)
+  if knownTypes then table.insert(content, ui.row({ key = "mimeAdd:list", gap = 6 }, { knownTypes })) end
   local filter = kit.filterText(ctx, "mimeFilter")
   local names = {}
   for mime in pairs(apps.mimes) do table.insert(names, mime) end

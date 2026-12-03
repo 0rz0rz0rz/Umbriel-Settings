@@ -9,6 +9,7 @@ import re
 
 import tomlkit
 
+from . import shortcuts
 from .fields import ENTRY_EDITORS, MAP_EDITORS, schema_prefix  # noqa: F401 (schema_prefix: entry_ops API)
 from .tomlops import ENV_NAME_RE, MISSING, RESERVED_ENV, delp, ensure_table, getp, parse_toml_value, putp, py, totext
 
@@ -218,6 +219,9 @@ def check_spring(name, spring):
 
 def apply_map_op(doc, editor_id, op):
     """Apply set (name, value[, from]) or remove (name) to a map editor."""
+    if editor_id == shortcuts.EDITOR_ID:
+        shortcuts.apply_op(doc, op)
+        return
     path = editor_path(editor_id)
     kind = op.get("op")
     if kind == "remove":

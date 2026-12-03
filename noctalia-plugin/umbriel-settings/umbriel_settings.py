@@ -23,18 +23,25 @@ import traceback
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, PLUGIN_DIR)
 
+from helper_base import HelperError, config_path, data_dir, icon_settings, saved_config_file  # noqa: E402,F401
+from helper_store import (  # noqa: E402
+    cmd_cursor_store,
+    cmd_cursor_store_download,
+    cmd_cursor_store_previews,
+    cmd_cursor_themes,
+    cmd_icon_store,
+    cmd_icon_themes,
+    cmd_shader_prepare,
+    cmd_shader_previews,
+    cmd_shaders,
+    store_call,
+)
 from umbriel_core import backups, legacy, paths, schema  # noqa: E402
 from umbriel_core.filebrowser import BrowseError, cmd_list_dir, cmd_pick_file, cmd_pick_folder  # noqa: E402
 from umbriel_core.launch import child_env  # noqa: E402
 
 TOMLKIT_HINT = ("Python's tomlkit module is missing. Install it with your package manager "
                 "(Arch: pacman -S python-tomlkit) or `pip install --user tomlkit`.")
-
-
-class HelperError(Exception):
-    def __init__(self, message, code="error"):
-        super().__init__(message)
-        self.code = code
 
 
 def plugin_version():
@@ -53,22 +60,6 @@ def need_tomlkit():
         import tomlkit  # noqa: F401
     except ImportError as error:
         raise HelperError(TOMLKIT_HINT, "missing_dependency") from error
-
-
-def data_dir():
-    return paths.default_gui_data_dir()
-
-
-def saved_config_file():
-    return os.path.join(data_dir(), "gui-config-path")
-
-
-def config_path(request):
-    """The config the request names, else the one the app or plugin last used, else the default."""
-    requested = request.get("config")
-    if isinstance(requested, str) and requested.strip():
-        return paths.normalize_config_path(requested)
-    return paths.load_saved_config_path(saved_config_file(), paths.DEFAULT_CONFIG_PATH)
 
 
 def schema_state(coverage=False):
@@ -336,16 +327,6 @@ def cmd_desktop(request):
     return result
 
 
-def icon_settings():
-    """The icon theme GTK/Qt/KDE apps use ({theme, revision, targets}: the files a save writes)."""
-    from umbriel_core import toolkit_settings
-    try:
-        current = toolkit_settings.read()
-    except (OSError, ValueError) as error:
-        return {"theme": "", "revision": "unreadable", "targets": [], "error": str(error)}
-    return {"theme": current["theme"], "revision": current["revision"], "targets": current["targets"]["icon"]}
-
-
 def save_icons(part, backup_dir):
     """The `icons` part of desktop-save ({revision, theme?, remove?: [names]}): set the theme, then delete the
     queued themes (never the new one, what it inherits, or hicolor). Returns {revision, warnings}."""
@@ -436,6 +417,7 @@ def live_command(name, reader):
 cmd_outputs = live_command("outputs", "connected_outputs")
 cmd_windows = live_command("windows", "open_windows")
 cmd_layers = live_command("layers", "open_layers")
+cmd_global_shortcuts = live_command("global-shortcuts", "global_shortcuts")
 
 
 def cmd_focused_window(request):
@@ -453,6 +435,16 @@ def cmd_wait_live(request):
     timeout = request.get("timeout", 25)
     timeout = min(max(timeout, 1), 30) if isinstance(timeout, (int, float)) else 25
     return {"event": ask_umbriel("subscribe", lambda: live.wait_change(events, timeout))}
+
+
+def cmd_list_choices(request):
+    """The values the system can list for one setting's dropdown (`umbriel_core.sources`): {items: [{value, label,
+    detail}]}; empty when the data is missing, so the setting keeps its text box."""
+    from umbriel_core import sources
+    try:
+        return sources.list_choices(request.get("source"))
+    except ValueError as error:
+        raise HelperError(str(error)) from None
 
 
 def cmd_wait(request):
@@ -688,108 +680,6 @@ def cmd_titlebar_cleanup(request):
         raise
 
 
-def cmd_shaders(request):
-    """The community shader catalogue as rows for the Effects page; `refresh` downloads it again (not `offline`).
-    `loaded` is false until it was downloaded once; a failed refresh keeps the cached one and sets `error`."""
-    from umbriel_core import community_shaders as shaders
-    catalogue, fetched = shaders.load_catalogue(data_dir())
-    error = None
-    if request.get("refresh") and not request.get("offline"):
-        try:
-            catalogue, fetched = shaders.refresh_catalogue(data_dir()), time.time()
-        except shaders.ShaderError as failure:
-            if catalogue is None:
-                raise HelperError(str(failure), "offline") from None
-            error = str(failure)
-    if catalogue is None:
-        return {"loaded": False}
-    folder = os.path.dirname(config_path(request))
-    return {"loaded": True, "age": max(0, int(time.time() - fetched)), "error": error,
-            "git": shaders.is_git_checkout(folder), "rows": shaders.entries(catalogue, folder)}
-
-
-def cached_catalogue():
-    from umbriel_core import community_shaders as shaders
-    catalogue, _ = shaders.load_catalogue(data_dir())
-    if catalogue is None:
-        raise HelperError("The shader catalogue isn't downloaded yet.")
-    return catalogue
-
-
-def cmd_shader_previews(request):
-    from umbriel_core import community_shaders as shaders
-    ids = request.get("ids")
-    return shaders.previews(cached_catalogue(), data_dir(), ids if isinstance(ids, list) else [],
-                            bool(request.get("offline")))
-
-
-def cmd_shader_prepare(request):
-    """Download one effect and its dependencies into the cache; a save installs them next to the config."""
-    from umbriel_core import community_shaders as shaders
-    return shaders.prepare(cached_catalogue(), data_dir(), str(request.get("id") or ""), bool(request.get("offline")))
-
-
-def store_call(function, *args):
-    from umbriel_core import cursor_download, cursor_store
-    try:
-        return function(*args)
-    except (cursor_store.StoreError, cursor_download.CursorError) as error:
-        raise HelperError(str(error), getattr(error, "code", "error")) from None
-
-
-def cmd_cursor_store(request):
-    """One page of the Pling store's cursor themes; each file also says which of its themes are downloaded, each
-    row which are installed (what can be removed comes from `cursor-themes`)."""
-    from umbriel_core import cursor_download, cursor_store
-    from umbriel_core.cursor_themes import installed_cursor_themes
-    page = store_call(cursor_store.listing, str(request.get("sort") or "popular"), str(request.get("search") or ""),
-                      request.get("page") or 0, bool(request.get("offline")))
-    cursor_download.prune_stale(data_dir())  # downloads of an older extraction: downloaded again
-    cached, installed = cursor_download.cached_themes(data_dir()), set(installed_cursor_themes())
-    for row in page["rows"]:
-        downloaded = []
-        for file in row["files"]:
-            record = cursor_download.read_complete(os.path.join(cursor_download.cache_dir(data_dir()),
-                                                                cursor_store.cache_key(row["id"], file["file"])))
-            file["themes"] = record["themes"] if record else []
-            downloaded += [theme for theme in file["themes"] if theme in cached or theme in installed]
-        row["installed"] = [theme for theme in downloaded if theme in installed]
-    return page
-
-
-def cmd_icon_store(request):
-    """One page of the Pling store's icon themes: listed and linked only, nothing is downloaded for them."""
-    from umbriel_core import cursor_store
-    return store_call(cursor_store.listing, str(request.get("sort") or "popular"), str(request.get("search") or ""),
-                      request.get("page") or 0, bool(request.get("offline")), "icon")
-
-
-def cmd_cursor_store_previews(request):
-    from umbriel_core import cursor_store
-    items = request.get("items")
-    return cursor_store.previews(data_dir(), items if isinstance(items, dict) else {}, bool(request.get("offline")))
-
-
-def cmd_cursor_store_download(request):
-    """Download one archive of a store item into the private cache (installed only by a save that picks it)."""
-    from umbriel_core import cursor_store
-    return store_call(cursor_store.download, data_dir(), request.get("id"), request.get("file"),
-                      bool(request.get("offline")))
-
-
-def cmd_icon_themes(request):
-    """The installed icon themes with a few of their icons, and the one apps use now."""
-    from umbriel_core import icon_themes
-    return {**icon_themes.previews(), **{key: value for key, value in icon_settings().items()
-                                          if key in ("theme", "targets")}}
-
-
-def cmd_cursor_themes(request):
-    """The installed cursor themes with preview strips (drawn once into the private cache)."""
-    from umbriel_core import cursor_preview
-    return cursor_preview.previews(data_dir())
-
-
 COMMANDS = {
     "meta": cmd_meta, "read": cmd_read, "preview": cmd_preview, "save": cmd_save, "set-config": cmd_set_config,
     "backups": cmd_backups, "backup-diff": cmd_backup_diff, "restore": cmd_restore, "trial-end": cmd_trial_end,
@@ -805,6 +695,7 @@ COMMANDS = {
     "cursor-store": cmd_cursor_store, "cursor-store-previews": cmd_cursor_store_previews,
     "cursor-store-download": cmd_cursor_store_download, "open-cursor-folder": cmd_open_cursor_folder,
     "icon-store": cmd_icon_store, "open-store-page": cmd_open_store_page,
+    "global-shortcuts": cmd_global_shortcuts, "list-choices": cmd_list_choices,
 }
 
 # Commands that write the config, its sidecars, backups or desktop files; they run one at a time across the
