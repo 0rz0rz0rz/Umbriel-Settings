@@ -32,8 +32,10 @@ def to_ui(field, value):
         return totext(value) if plain != "" else ""
     if kind == "strorlist":
         return plain if isinstance(plain, str) else totext(value)
-    if kind == "namenum":
-        return plain if isinstance(plain, str) else str(plain)
+    if kind == "namenum":  # a name made of digits is shown quoted, so it stays a name ("4"), not position 4
+        if isinstance(plain, str):
+            return f'"{plain}"' if plain.isascii() and plain.isdigit() else plain
+        return str(plain)
     if kind == "table":
         keys = table_keys(field)
         if isinstance(plain, list):
@@ -121,8 +123,13 @@ def from_ui(field, value, schema_option=None):
             return parse_toml_value(value.strip())
         except ValueError as error:
             raise ValueError(f"{label}: invalid TOML value ({error})") from error
-    if kind == "namenum":  # digits are a number (workspace 2), anything else a name
+    if kind == "namenum":  # digits are a position (workspace 2), "2" in quotes and anything else a name
         text = value.strip() if isinstance(value, str) else ""
+        if len(text) >= 2 and text[0] == text[-1] == '"':
+            text = text[1:-1]
+            if not text:
+                raise ValueError(f"{label}: enter a number or a name.")
+            return text
         if not text:
             raise ValueError(f"{label}: enter a number or a name.")
         return int(text) if text.isascii() and text.isdigit() else text

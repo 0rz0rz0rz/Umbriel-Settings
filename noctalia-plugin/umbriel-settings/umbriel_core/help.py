@@ -3,6 +3,7 @@
 import re
 
 from .fields import CURVES
+from .fields_rules import TITLE_BAR_OVERRIDES
 from .help_paths import PATH_HELP
 from .help_values import VALUE_HELP
 
@@ -116,7 +117,6 @@ FIELD_HELP = {
     "HDR": "Choose whether and when to enable high-dynamic-range output.",
     "SDR white (cd/m2)": "Set the reference brightness for SDR content on an HDR output.",
     "Bit depth": "Choose the output color bit depth.",
-    "Workspaces (\"dynamic\", 5 or [\"A\",\"B\"])": "Choose dynamic, numbered, or explicitly named workspaces for this output.",
     "Min workspaces": "Set the minimum number of workspaces kept on this output.",
     "Cyclic workspaces": "Wrap workspace navigation from the last workspace back to the first.",
     "Workspace axis": "Choose whether workspaces are arranged horizontally or vertically.",
@@ -162,6 +162,23 @@ GENERIC_HELP = {
     "list": "List the values used by {group}.",
     "enumset": "Pick the {label} values used by {group}.",
 }
+
+
+def _override_help():
+    """Window-rule title-bar overrides: the help of the setting they override, for matching windows."""
+    found = {}
+    for key, source in TITLE_BAR_OVERRIDES.items():
+        path = ".".join(source.path)
+        page = "Colors" if source.path[0] == "colors" else "Appearance"
+        text = PATH_HELP.get(path) or FIELD_HELP.get(source.label)
+        if text is None:
+            text = f"{source.label}."
+        found["window_rule[]." + key] = f"For matching windows, instead of the {page} page's: {text}"
+    return found
+
+
+# the window-rule overrides are worded from the global settings' help, so they are only known here
+PATH_HELP.update(_override_help())
 
 
 def setting_help_text(field, group, schema_path=None):
@@ -224,6 +241,7 @@ GROUP_HELP = {
     "Mouse": "Configure mouse buttons, scrolling, and pointer sensitivity.",
     "Tablet": "Map and calibrate drawing-tablet input.",
     "Touch": "Enable touch input and optionally map it to an output.",
+    "Touchpad gestures": "Choose what three- and four-finger swipes do in each direction.",
     "Cursor": "Set cursor theme, hardware behavior, and hiding rules.",
     "Drag edge scroll": "Control scrolling when dragging near an output edge.",
     "Focus": "Set pointer-driven focus and window raising behavior.",
@@ -231,15 +249,17 @@ GROUP_HELP = {
     "Scrolling": "Control column width and centering in the scrolling layout.",
     "Dwindle": "Set split direction and placement behavior for the dwindle layout.",
     "Master": "Set master placement, width, and new-window behavior.",
-    "Stacking": "Control pointer snapping into stacking drop zones.",
+    "Stacking": "Control pointer snapping into stacking drop zones and what each zone does.",
     "Tab groups": "Set tab display, ordering, focus, and close behavior.",
     "Global": "Set workspace navigation behavior across the session.",
+    "Spread overview": "Choose which windows the spread overview gathers and whether it shows the workspace strip.",
     "Defaults": "Set animation defaults inherited by individual animation events.",
     "Windows opening": "Control the animation shown when windows appear.",
     "Windows closing": "Control the animation shown when windows close.",
     "Windows moving": "Control animations for window movement.",
     "Windows resizing": "Control animations for window resizing.",
     "Window opacity and blur": "Animate window opacity and blur changes.",
+    "Floating windows minimizing": "Animate floating windows as they minimize and restore.",
     "Workspace switching": "Control the transition shown when switching workspaces.",
     "Scratchpad": "Animate scratchpad windows and configure their backdrop.",
     "Modal dialogs": "Control dialog transitions and parent-window dimming.",

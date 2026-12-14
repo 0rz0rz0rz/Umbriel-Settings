@@ -79,6 +79,7 @@ def refresh_script():
             if _script_version(handle.read()) >= _script_version(bundled):
                 return
         atomic_write(target, bundled, 0o644)
+        tighten_dir(os.path.dirname(target))  # 0755 when installed before 0.2.0 (see _install_script)
     except OSError:
         pass  # the old copy keeps working; the next save tries again
 

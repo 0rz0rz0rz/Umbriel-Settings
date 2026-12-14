@@ -96,6 +96,8 @@ flushReads()
 H.goHome()
 store.entryOp("workspace", { op = "add" })
 store.entryOp("workspace", { op = "set", index = #store.entryItems("workspace") - 1, field = "name", value = "music" })
+store.entryOp("workspace", { op = "add" })
+store.entryOp("workspace", { op = "set", index = #store.entryItems("workspace") - 1, field = "name", value = "7" })
 store.entryOp("scratchpad", { op = "add" })
 store.entryOp("scratchpad", { op = "set", index = #store.entryItems("scratchpad") - 1, field = "name", value = "term" })
 clickText("Window rules")
@@ -107,6 +109,8 @@ local workspace = byKey(prefix .. "default_workspace:select")
 assert(workspace and workspace.props.options[1] == "Not set" or workspace.props.options[1] == "1", json.encode(workspace and workspace.props.options))
 local joined = table.concat(workspace.props.options, ",")
 assert(joined:find("3,4", 1, true) and joined:find("music", 1, true) and joined:find("Custom…$"), joined)
+-- a workspace named "7" is offered quoted: unquoted, 7 is the seventh position
+assert(joined:find('"7"', 1, true), joined)
 local at
 for i, option in ipairs(workspace.props.options) do if option == "music" then at = i - 1 end end
 workspace.props.onChange(tostring(at))
@@ -174,7 +178,8 @@ for _, group in ipairs(store.meta.editors.output.groups) do
 end
 local ws = "e:output:1:output:workspaces"
 local modeSelect = byKey(ws .. ":select")
-assert(modeSelect and table.concat(modeSelect.props.options, ",") == "Dynamic,Fixed number,Named workspaces", screen())
+assert(modeSelect and table.concat(modeSelect.props.options, ",")
+       == "Dynamic,Fixed number,Named workspaces,Global (named only)", screen())
 modeSelect.props.onChange("1")  -- Fixed number
 assert(store.entryOps[#store.entryOps].field == "workspaces" and store.entryOps[#store.entryOps].value == "4")
 H.input("^" .. ws:gsub("%p", "%%%0") .. ":count:").props.onChange("6")
@@ -183,6 +188,12 @@ byKey(ws .. ":select").props.onChange("2")  -- Named workspaces
 assert(store.entryOps[#store.entryOps].value == '["A", "B"]', store.entryOps[#store.entryOps].value)
 H.input("^" .. ws:gsub("%p", "%%%0") .. ":names:").props.onChange("Web, Chat ,Code")
 assert(store.entryOps[#store.entryOps].value == '["Web", "Chat", "Code"]', store.entryOps[#store.entryOps].value)
+-- the names of an output's list are workspace names too (keybind arguments, Open on workspace)
+local names = table.concat(store.namedChoices("workspace"), ",")
+assert(names:find("Web,Chat,Code", 1, true), names)
+byKey(ws .. ":select").props.onChange("3")  -- Global
+assert(store.entryOps[#store.entryOps].value == '"global"', store.entryOps[#store.entryOps].value)
+assert(byKey(ws .. ":select").props.selectedIndex == 3, "global is shown as Global")
 byKey(ws .. ":select").props.onChange("0")
 assert(store.entryOps[#store.entryOps].value == '"dynamic"')
 

@@ -6,7 +6,8 @@ import re
 import shutil
 import subprocess
 
-from .fields import ENTRY_EDITORS, TABS, schema_prefix
+from .fields import TABS
+from .fields_rules import ENTRY_EDITORS, schema_prefix
 from .launch import child_env
 
 

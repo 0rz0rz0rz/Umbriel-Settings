@@ -13,7 +13,7 @@ import tomllib
 
 from . import kde
 from .backups import snapshot_file
-from .paths import DATA_DIR_NAME, LEGACY_DIR_NAME, atomic_write, xdg_config_home
+from .paths import DATA_DIR_NAME, LEGACY_DIR_NAME, atomic_write, make_dirs, xdg_config_home
 
 ROLES = (
     "primary", "on_primary", "primary_container", "on_primary_container", "secondary", "on_secondary",
@@ -297,5 +297,5 @@ def remove_user_template(key, template, backup_dir):
 def install_template(backup_dir):
     """Write the palette template and add its user-template entry to Noctalia's config (backed up first)."""
     write_user_template(TEMPLATE_KEY, template_file(), PALETTE_TEMPLATE, TEMPLATE_ENTRY, backup_dir)
-    os.makedirs(os.path.join(xdg_config_home(), DATA_DIR_NAME), exist_ok=True)
+    make_dirs(os.path.join(xdg_config_home(), DATA_DIR_NAME))  # 0700: the title-bar hook keeps config copies here
     return template_status()

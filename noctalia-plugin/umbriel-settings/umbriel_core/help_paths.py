@@ -13,6 +13,7 @@ TABS = {
 }
 LAYOUT_MODE = "Layout mode: a scrollable strip of columns, recursive splits, a master area beside a stack, or freely placed windows."
 CENTER_PICKED = "Center the column picked in the overview when the overview closes, whatever Center focused says."
+DROP_ZONE_ACTION = "Drop zone {zone}: what a window dropped in it does. Umbriel's defaults: top maximizes, the rest take their half or quarter."
 DROP_ZONES = "Show half-screen and quarter-screen previews when dragging a window to an edge or corner in the stacking layout, and place it there on release."
 BLUR_POPUPS = "Blur behind the popup menus this surface opens as well."
 BLUR_IGNORE_ALPHA = "Skip blur behind pixels whose opacity is below this threshold (0 to 1), so fully transparent areas stay sharp."
@@ -41,6 +42,11 @@ def _struts(prefix):
 
 def _tabs(prefix):
     return {f"{prefix}.tabs.{key}": text for key, text in TABS.items()}
+
+
+def _drop_zone_actions(prefix):
+    return {f"{prefix}.stacking.drop_zone_actions.{zone}": DROP_ZONE_ACTION.format(zone=zone.replace("_", " "))
+            for zone in ("left", "right", "top", "bottom", "top_left", "top_right", "bottom_left", "bottom_right")}
 
 
 PATH_HELP = {
@@ -129,15 +135,21 @@ PATH_HELP = {
     "input.touchpad.accel_profile": ACCEL,
     "input.touchpad.scroll_factor": "Multiplier for two-finger scrolling in applications, 0.1 to 10. A table sets each axis: { horizontal = 2.0, vertical = 1.5 }.",
     "input.mouse.accel_profile": ACCEL,
-    "input.mouse.scroll_wheel_step": "Distance in logical pixels that the layout-scroll actions move per step; scrolling inside applications is unaffected.",
+    "input.mouse.scroll_factor": "Multiplier for mouse-wheel scrolling in applications, 0.1 to 10. A table sets each axis: { horizontal = 2.0, vertical = 1.5 }.",
     "input.mouse.scroll_button": SCROLL_BUTTON,
     "input.mouse.scroll_button_lock": SCROLL_BUTTON_LOCK,
     "input.cursor.size": "Cursor size in logical pixels, 1 to 512.",
     "input.cursor.follows_focus": "Move the pointer along when the keyboard moves focus to another window.",
+    "input.cursor.warp_on_open": "Move the pointer to the center of a new window that takes focus as it opens, so a window opened on another output brings the pointer along. Dialogs attached to a parent and windows opened while a button is held don't move it.",
+    "input.tiled_edge_resize": "Resize tiled windows by dragging their border, the gap beside them or their outermost pixels, without a modifier. Double-clicking the gap between two windows gives them equal sizes.",
+    "input.x11_input_allow": "Let every X11 app control keyboard and pointer (such as Steam's desktop controller mappings) without asking first.",
+    **{f"input.touchpad.gestures.{fingers}_finger.{way}": f"What a {fingers}-finger swipe {way} does. The direction is the way the fingers move, whatever natural scroll says; a swipe the other way closes the overview it opened."
+       for fingers in ("three", "four") for way in ("up", "down", "left", "right")},
     "input.drag_edge_scroll.trigger_zone": "Width of the zone at each end of the layout where a drag starts scrolling, in logical pixels.",
     "input.drag_edge_scroll.delay_ms": "Time the pointer must stay in the zone before scrolling starts; 0 starts at once.",
     "input.drag_edge_scroll.max_speed": "Scroll speed at the outer edge of the zone, in logical pixels per second; it rises from zero at the inner edge.",
     "input.focus.follows_mouse": "When pointer movement moves keyboard focus: not at all, to the window under the pointer (sloppy), or also after layout and workspace changes (always).",
+    "input.focus.hover_raise_delay_ms": "How long the pointer must stay over a window before hovering raises it, 0 to 10000 ms; focus still changes at once. Try 500 for overlapping floating windows.",
     "input.focus.follows_mouse_max_scroll": "How far the layout may scroll to reveal a window that focus-follows-mouse picks, in viewport widths; 0 allows only fully visible windows. Unset means no limit.",
 
     # Layout
@@ -146,6 +158,8 @@ PATH_HELP = {
     **_struts("layout"),
     "layout.scrolling.center_on_overview_select": CENTER_PICKED,
     "layout.stacking.drop_zones": DROP_ZONES,
+    **_drop_zone_actions("layout"),
+    "layout.scrolling.scroll_step": "Distance in logical pixels that the layout-scroll actions move the strip per step, 1 to 1000; scrolling inside applications is unaffected.",
     **_tabs("layout"),
 
     # Workspaces, hot corners
@@ -154,6 +168,13 @@ PATH_HELP = {
     "overview.background_blur": "Blur the desktop behind the overview.",
     "overview.workspace_wallpaper": "Show each output's wallpaper inside its workspace previews.",
     "overview.shortcuts": "Show keyboard shortcut badges on the workspace previews and accept their keys.",
+    "overview.titles": "Show each window's title along the bottom of its card (also in the spread overview).",
+    "overview.close_buttons": "Show a close button on each window card (also in the spread overview).",
+    "overview.right_button_pan": "Also navigate the overview by dragging with the right mouse button, like the middle button.",
+    "overview.spread.all_workspaces": "Spread the windows of every workspace; off spreads only each output's active workspace with its pinned windows.",
+    "overview.spread.all_outputs": "Gather the windows of every output onto the output the spread opens on; off spreads each output's windows on that output.",
+    "overview.spread.workspace_strip": "Show live miniatures of the output's workspaces along its edge: click one to switch, drop a window card on it to move the window.",
+    "workspaces.cross_output_switch": "What switching to a named workspace shown on another output does, for every switch by name (keybinds, umbriel msg and panels).",
     **{f"hot_corners.{corner}.delay_ms": "How long the pointer must rest in the corner before the action runs, 0 to 10000 ms."
        for corner in ("top_left", "top_right", "bottom_left", "bottom_right")},
 
@@ -167,7 +188,8 @@ PATH_HELP = {
     "animation.scratchpad.dim": "Opacity of the black layer over the output behind a visible scratchpad, 0 to 1. Stays without a fade when animation is off.",
     "animation.scratchpad.blur": "Blur the output behind a visible scratchpad (needs blur enabled on the Appearance page).",
     "animation.dialogs.dim": "Opacity of the shade over a window while a modal dialog is attached to it, 0 to 1.",
-    "animation.dim_unfocused.dim": "How strongly windows without focus are dimmed, 0 to 1.",
+    "animation.dim_unfocused.dim": "How strongly windows without focus are darkened, 0 to 1; it also shades the unselected window cards in the overviews.",
+    "animation.windows_minimize.scale": "Size a minimizing floating window shrinks to toward the bottom center of the output while it fades out; 1 fades without shrinking.",
     "effects.border": EFFECT_NAME.format(kind="border", extra=", drawn on the focused window (or every window with Border effect on unfocused windows)"),
     "effects.window": EFFECT_NAME.format(kind="window", extra=", applied to every window"),
     "effects.screen": EFFECT_NAME.format(kind="screen", extra=", applied to every output"),
@@ -177,6 +199,7 @@ PATH_HELP = {
 
     # Outputs
     "output.<name>.focus_at_startup": "Move the mouse cursor to this monitor when Umbriel starts.",
+    "output.<name>.workspaces": "What this output holds: \"dynamic\" (the default) grows and shrinks, always ending in an empty workspace; a number keeps that many; \"global\" holds only named workspaces; a list such as [\"1\", \"2\"] names this output's own named workspaces, in that order. Keybinds reach positions with --index N and named workspaces by name.",
     "output.<name>.scale": "Output scale from 0.25 to 4; 2 draws everything twice as large.",
     "output.<name>.vrr": "Variable refresh rate (adaptive sync) policy for this output.",
     "output.<name>.tearing": "Let eligible fullscreen windows present immediately (tearing) for lower latency, when they ask for it.",
@@ -212,6 +235,9 @@ PATH_HELP = {
     "window_rule[].shadow": "Draw a shadow behind matching windows, instead of the Appearance page's choice.",
     "window_rule[].border_effect": "Border effect preset or pool for matching windows instead of the global one, or off to disable it.",
     "window_rule[].window_effect": "Window effect preset or pool for matching windows instead of the global one, or off to disable it.",
+    "window_rule[].backdrop_effect": "A backdrop effect preset that replaces the blur behind the window, its translucent title bar and its popups, or off for the usual blur. Works with blur off too.",
+    "window_rule[].blur_client_requests": "Let the app turn blur on or off for its surfaces itself (ext-background-effect), instead of the Appearance page's choice. Off leaves blur to Blur and Blur popups.",
+    "window_rule[].windowed_fullscreen": "When the app asks for fullscreen, keep it inside its window: the app draws as fullscreen while the window keeps its size. Fullscreen keybinds still go real fullscreen.",
     "window_rule[].allow_shortcuts_inhibit": "Let the application ask to receive all key presses (remote desktops, VMs), which pauses Umbriel's shortcuts while it has focus. Off keeps the shortcuts working.",
     "window_rule[].background_render": "Keep the window drawing while it is hidden on another workspace, in a hidden tab or scratchpad. Helps apps that stall when suspended.",
     "window_rule[].vrr": "Variable refresh rate policy while this window is focused, instead of the output's.",
@@ -224,15 +250,20 @@ PATH_HELP = {
     "layer_rule[].blur_popups": BLUR_POPUPS,
     "layer_rule[].blur_ignore_alpha": BLUR_IGNORE_ALPHA,
     "layer_rule[].blur_optimized": BLUR_OPTIMIZED,
+    "layer_rule[].block_capture": "Leave matching surfaces (such as notifications) out of screenshots and recordings; they stay visible on screen.",
 
     # Workspace rules
-    "workspace[].name": "Select the workspace with this exact name; matching dynamic outputs create it.",
+    "workspace[].name": "Declare a named workspace, or select the one with this exact name (case-sensitive). A named workspace exists once across all outputs; keybinds reach it by name, a bare number included.",
+    "workspace[].home_output": "Home output of the named workspace (connector or monitor name): it is created there and workspace-return-home brings it back.",
+    "workspace[].persistent": "Keep the named workspace when it is empty. Off creates it when you switch to it or a rule sends a window there, and removes it once empty and left.",
+    "workspace[].order": "Place of the named workspace in its output's list; without it, workspaces follow the order they are declared in.",
     "workspace[].index": "Select the workspace at this one-based position, 1 to 64.",
     "workspace[].output": "Apply the rule only on this output (connector or monitor name).",
     "workspace[].layout.new_exits_fullscreen": "Kinds of newly arriving window that make a fullscreen window on this workspace leave fullscreen, instead of the Layout page's.",
     **_struts("workspace[].layout"),
     "workspace[].layout.scrolling.center_on_overview_select": CENTER_PICKED,
     "workspace[].layout.stacking.drop_zones": DROP_ZONES,
+    **_drop_zone_actions("workspace[].layout"),
     **_tabs("workspace[].layout"),
     "workspace[].layout.mode": LAYOUT_MODE,
 
@@ -243,6 +274,7 @@ PATH_HELP = {
 
     # Scratchpads
     "scratchpad[].name": "Name of the scratchpad, used by scratchpad keybinds and window rules.",
+    "scratchpad[].capture_launches": "Apps launched while the scratchpad is shown join it. Off opens them on the workspace below; such a pad without a spawn command stays closed while empty.",
     "scratchpad[].proportional_size": "Keep each window's width and height as a proportion of the usable area when it moves to another monitor, instead of its pixel size.",
 
     # Input devices

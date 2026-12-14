@@ -61,9 +61,11 @@ class TitlebarFollowTests(TempDirTestCase):
 
     def test_refresh_replaces_only_older_scripts(self):
         script = self.write("umbriel-settings", "titlebar_apply.py", text="# old, no version\n")
+        os.chmod(os.path.dirname(script), 0o755)  # installed before 0.2.0; it also holds *.titlebar.bak copies
         titlebar_theme.refresh_script()
         with open(script, encoding="utf-8") as handle:
             self.assertIn(f"SCRIPT_VERSION = {titlebar_apply.SCRIPT_VERSION}", handle.read())
+        self.assertEqual(os.stat(os.path.dirname(script)).st_mode & 0o777, 0o700)
         newer = f"SCRIPT_VERSION = {titlebar_apply.SCRIPT_VERSION + 1}\n"
         self.write("umbriel-settings", "titlebar_apply.py", text=newer)
         titlebar_theme.refresh_script()

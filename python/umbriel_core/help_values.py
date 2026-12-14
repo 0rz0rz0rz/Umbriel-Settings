@@ -107,8 +107,20 @@ EFFECT_KINDS = {
     "animation": "Runs during a window, workspace or layer animation.",
     "border": "Draws the window border ring.",
     "window": "Draws over each window's content.",
+    "backdrop": "Replaces the blur behind a window; a window rule picks it with Backdrop effect.",
     "screen": "Draws over a whole output.",
     "cursor": "Draws around the pointer.",
+}
+GESTURES = {
+    "none": "Nothing. When all four directions of a finger count do nothing, its swipes go to the app.",
+    "workspaces": "Along the workspace axis switch workspaces, across it scroll the strip; in the overview move it.",
+    "overview": "Open the workspace overview.",
+    "overview_spread": "Open the spread overview (every window side by side).",
+}
+DROP_ZONE_ACTIONS = {
+    "region": "The window takes the half or quarter of the screen.",
+    "maximize": "The window maximizes instead, filling the usable area.",
+    "none": "The zone catches nothing; a drop there stays a free drop.",
 }
 ANCHORS = {  # schema order
     "top_left": "Top-left corner; x goes right, y goes down.",
@@ -151,6 +163,14 @@ VALUE_HELP = {
         "never": "Hide the symbols; only the colored backgrounds show.",
     },
     **_shared(TITLE_BAR_BUTTONS, "appearance.title_bar.buttons", "window_rule[].title_bar_buttons"),
+    **_shared(GESTURES, *(f"input.touchpad.gestures.{fingers}_finger.{way}" for fingers in ("three", "four")
+                          for way in ("up", "down", "left", "right"))),
+    **_shared(DROP_ZONE_ACTIONS, *(f"layout.stacking.drop_zone_actions.{zone}" for zone in (
+        "left", "right", "top", "bottom", "top_left", "top_right", "bottom_left", "bottom_right"))),
+    "workspaces.cross_output_switch": {
+        "focus": "Focus moves to the output that shows the named workspace.",
+        "pull": "The named workspace moves to the output you are on and shows there.",
+    },
     "appearance.tab_bar.style": {
         "titles": "Each slot shows its window's title.",
         "indicator": "Slots without text; pair it with a small height for a thin strip.",
@@ -254,7 +274,8 @@ VALUE_HELP = {
         "overlay": "Lock screens, launchers and notifications, above everything, even fullscreen windows.",
     },
     "effects.preset.<name>.kind": EFFECT_KINDS,
-    "effects.pool.<name>.kind": {kind: text for kind, text in EFFECT_KINDS.items() if kind != "animation"},
+    "effects.pool.<name>.kind": {kind: text for kind, text in EFFECT_KINDS.items()
+                                 if kind not in ("animation", "backdrop")},
     "effects.pool.<name>.selection": {
         "unused_first": "Prefer presets that are not in use yet.",
         "round_robin": "Take the presets in order, one after another.",
@@ -263,6 +284,11 @@ VALUE_HELP = {
     "window_rule[].default_position.anchor": ANCHORS,
 }
 
+# window rules override the Title bar settings with the same values
+VALUE_HELP.update({"window_rule[].title_bar_" + key: VALUE_HELP["appearance.title_bar." + key]
+                   for key in ("title_align", "button_position", "button_glyph")})
+VALUE_HELP.update({path.replace("layout.", "workspace[].layout.", 1): table for path, table in list(VALUE_HELP.items())
+                   if path.startswith("layout.stacking.drop_zone_actions.")})
 VALUE_HELP.update({path.replace("workspace[]", "scratchpad[]", 1): table for path, table in list(VALUE_HELP.items())
                    if path.startswith("workspace[].layout.")})
 

@@ -6,6 +6,7 @@ import json
 import os
 import stat
 import tarfile
+import time
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -366,6 +367,27 @@ class RemoveOnSaveTests(SaveTests):
                       [item["label"] for item in preview["summary"]])
         report = session.save(self.change(session), validate=False, backup=lambda path, config_dir: None)
         self.assertTrue(report["saved"])
+        self.assertNotIn("warnings", report)
+        self.assertFalse(os.path.lexists(self.icons("Neat")))
+
+    def test_a_theme_the_pending_try_can_go_back_to_stays(self):
+        # a Try's rollback restores only the config: deleting the theme its backup picks would break that config
+        from umbriel_core import trial
+        self.cache()
+        cursor_download.install("Neat", self.data)
+        session = self.session("[input.cursor]\nsize = 24\n")
+        os.makedirs(session.config_dir, exist_ok=True)
+        rollback = os.path.join(self.root, "rollback.toml")
+        with open(rollback, "w", encoding="utf-8") as handle:
+            handle.write('[input.cursor]\ntheme = "Neat"\n')
+        trial._write_json(trial.token_file(session.config_dir),
+                          {"id": "t", "backup": rollback, "deadline": time.time() + 30})
+        report = session.save(self.change(session), validate=False, backup=lambda path, config_dir: None)
+        self.assertTrue(report["saved"])
+        self.assertTrue(os.path.isdir(self.icons("Neat")))
+        self.assertEqual(report["warnings"], ["Neat: kept, the running Try can still go back to a config using it."])
+        os.unlink(trial.token_file(session.config_dir))  # the Try ended: the next save removes it
+        report = session.save(self.change(session), validate=False, backup=lambda path, config_dir: None)
         self.assertNotIn("warnings", report)
         self.assertFalse(os.path.lexists(self.icons("Neat")))
 

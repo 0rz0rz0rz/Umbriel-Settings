@@ -42,16 +42,38 @@ function M.runButton(ctx, action)
     end)
 end
 
+-- The words of a template that are neither placeholders nor optional (`[…]`), in order, and whether a required
+-- placeholder comes last: `workspace-switch --index <position> [--output <output>]` → { "--index" }, true.
+local function templateLiterals(template)
+  local words, depth, endsInPlaceholder = {}, 0, false
+  local head = true
+  for token in string.gmatch(template or "", "%S+") do
+    local opens = select(2, string.gsub(token, "%[", ""))
+    if head then
+      head = false
+    elseif depth == 0 and opens == 0 then
+      if string.match(token, "^<.*>$") then endsInPlaceholder = true else
+        table.insert(words, token)
+        endsInPlaceholder = false
+      end
+    end
+    depth = depth + opens - select(2, string.gsub(token, "%]", ""))
+  end
+  return words, endsInPlaceholder
+end
+
+-- What picking a template writes: its head and fixed words; a trailing space when an argument is still needed.
 local function reduceTemplate(text)
-  local head, rest = string.match(text, "^(%S+)%s+(.*)$")
-  if not head then return text end
-  if string.sub(rest, 1, 1) == "[" then return head end
-  if string.sub(rest, 1, 1) == "<" then return head .. " " end
-  return text
+  local head = string.match(text, "^(%S+)")
+  if not head or not string.find(text, "[<%[]") then return text end
+  local words, open = templateLiterals(text)
+  return head .. (#words > 0 and " " .. table.concat(words, " ") or "") .. (open and " " or "")
 end
 
 -- Action templates by full text and by first word, built once per meta: the list describes every row
--- on every render, and scanning all actions per row is the costliest loop on a large config.
+-- on every render, and scanning all actions per row is the costliest loop on a large config. One head can have
+-- several forms (`workspace-switch <workspace>`, `… --index <position>`): the one whose fixed words the action
+-- has, the most of them, wins; else the first.
 local actionIndex = { meta = nil, exact = {}, head = {} }
 function M.describe(meta, action)
   if actionIndex.meta ~= meta then
@@ -60,11 +82,29 @@ function M.describe(meta, action)
       for _, item in ipairs(category[2]) do
         local head = string.match(item[1], "^(%S+)")
         if actionIndex.exact[item[1]] == nil then actionIndex.exact[item[1]] = item end
-        if head and actionIndex.head[head] == nil then actionIndex.head[head] = item end
+        if head then
+          actionIndex.head[head] = actionIndex.head[head] or {}
+          table.insert(actionIndex.head[head], { item = item, words = (templateLiterals(item[1])) })
+        end
       end
     end
   end
-  local item = actionIndex.exact[action or ""] or actionIndex.head[string.match(action or "", "^(%S+)") or ""]
+  local item = actionIndex.exact[action or ""]
+  local forms = not item and actionIndex.head[string.match(action or "", "^(%S+)") or ""]
+  if forms then
+    item = forms[1].item
+    if #forms > 1 then
+      local has, best = {}, -1
+      for word in string.gmatch(action, "%S+") do has[word] = true end
+      for _, form in ipairs(forms) do
+        local matched = 0
+        for _, word in ipairs(form.words) do
+          if has[word] then matched = matched + 1 else matched = -1; break end
+        end
+        if matched > best then item, best = form.item, matched end
+      end
+    end
+  end
   if item then return item[2], item[1] end
   return nil, nil
 end
@@ -85,7 +125,8 @@ local EFFECT_OFF, SUBMAP_RESET = { "off" }, { "reset" }
 local WORKSPACE_NUMBERS = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }
 local function argumentKind(meta, head, placeholder)
   if placeholder == "output" or placeholder == "destination" then return "output" end
-  if placeholder == "workspace" then return "workspace", WORKSPACE_NUMBERS end
+  if placeholder == "workspace" then return "workspace" end  -- names; positions are the `--index <position>` form
+  if placeholder == "position" then return "fixed", WORKSPACE_NUMBERS end
   if placeholder == "pool" or placeholder == "scratchpad" then return placeholder end
   if placeholder == "anchor" then return "fixed", meta.actions.anchors end
   if placeholder == "name" and head == "submap" then return "submap", SUBMAP_RESET end
@@ -116,6 +157,9 @@ local function templateArguments(template)
   return list
 end
 
+-- flags that take no value (workspace selectors)
+local SWITCHES = { ["--create"] = true, ["--pull"] = true, ["--all"] = true }
+
 -- The action's words after its head, as positional values and `--flag value` pairs, and where each sits.
 local function actionWords(action)
   local words = {}
@@ -123,7 +167,10 @@ local function actionWords(action)
   local positional, flags, at = {}, {}, {}
   local i = 2
   while i <= #words do
-    if string.match(words[i], "^%-%-") then
+    if SWITCHES[words[i]] then
+      flags[words[i]] = { value = true }
+      i = i + 1
+    elseif string.match(words[i], "^%-%-") then
       flags[words[i]] = { value = words[i + 1], at = i + 1 }
       i = i + 2
     else
@@ -153,6 +200,32 @@ local function argumentSelect(ctx, key, label, known, current, enabled, onPick)
       local choice = choices[tonumber(value) or 0]
       if choice then onPick(choice) end
     end }))
+end
+
+-- Since Umbriel 1.0 a bare number picks the workspace with that name, not that position: when no workspace has
+-- the name, a notice offers the `--index` form (`--create`/`--pull` go, they only work with a name).
+local function bareNumberHint(rows, ctx, words, current, at, known, enabled, onPick)
+  if not current or not string.match(current, "^%d+$") then return end
+  for _, name in ipairs(known) do
+    if name == current then return end
+  end
+  table.insert(rows, kit.notice("“" .. current .. "” picks the workspace named " .. current
+    .. ". For the workspace at that position, use --index " .. current .. ".", "warning", nil, "kb-arg-bare-number"))
+  table.insert(rows, ui.row({ key = "kb-arg-index-row" }, {
+    ui.button({ key = "kb-arg-use-index", text = "Use --index " .. current, glyph = "hash", controlSize = "sm",
+      variant = "outline", enabled = enabled, onClick = function()
+        local next = {}
+        for i, word in ipairs(words) do
+          if i == at then
+            table.insert(next, "--index")
+            table.insert(next, word)
+          elseif word ~= "--create" and word ~= "--pull" then
+            table.insert(next, word)
+          end
+        end
+        onPick(table.concat(next, " "))
+      end }),
+  }))
 end
 
 -- Selects that fill in the action's arguments (the rest of the action stays), a list of rows; empty when there
@@ -204,6 +277,9 @@ function M.argumentPicker(ctx, action, template, enabled, onPick)
               end
               onPick(table.concat(next, " "))
             end))
+        end
+        if name == "workspace" and not flag then
+          bareNumberHint(rows, ctx, words, positional[position], at[position], known, enabled, onPick)
         end
       end
     end

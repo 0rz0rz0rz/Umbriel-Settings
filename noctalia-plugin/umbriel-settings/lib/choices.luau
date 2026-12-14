@@ -33,8 +33,19 @@ local function entryNames(store, add, eid, field, only)
   end
   includedNames(store, add, eid)
 end
+-- named workspaces: [[workspace]] names and the names in each output's `workspaces = ["…"]` (TOML text)
+local function workspaceNames(store, add)
+  entryNames(store, add, "workspace", "name")
+  for _, item in ipairs(store.entryItems("output")) do
+    local text = item.values and item.values.workspaces
+    if type(text) == "string" and string.match(text, "^%s*%[") then
+      for name in string.gmatch(text, '"([^"]*)"') do add(name) end
+    end
+  end
+end
 function M.named(store, fullKind, base, extra)
-  -- "effect:<kind>" = presets and pools of that kind (animation: presets only, pools can't animate)
+  -- "effect:<kind>" = presets and pools of that kind (animation: presets only, pools can't animate);
+  -- "workspace:quoted" = workspace names with all-digit ones quoted (`default_workspace`: 4 is a position, "4" a name)
   local kind, only = fullKind, nil
   local main, sub = string.match(fullKind, "^(%a+):(%a+)$")
   if main then kind, only = main, sub end
@@ -80,7 +91,10 @@ function M.named(store, fullKind, base, extra)
   elseif kind == "column" then
     entryNames(store, add, "window_rule", "default_scrolling_column")
   elseif kind == "workspace" then
-    entryNames(store, add, "workspace", "name")
+    workspaceNames(store, only == "quoted" and function(name)
+      if type(name) == "string" and string.match(name, "^%d+$") then name = '"' .. name .. '"' end
+      add(name)
+    end or add)
   elseif kind == "submap" then
     for _, row in ipairs((store.keybinds or {}).rows or {}) do add(row.opts and row.opts.submap) end
   end

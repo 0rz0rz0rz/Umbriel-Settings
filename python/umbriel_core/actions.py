@@ -163,6 +163,7 @@ window-toggle-fullscreen | Toggle fullscreen or exit a window covering the focus
 window-toggle-maximize | Toggle full width for the focused column
 window-toggle-maximize-to-edges | Toggle maximize without gaps, struts, or borders
 window-toggle-pinned | Pin the focused window above other windows
+window-toggle-windowed-fullscreen | Tell the window it is fullscreen while it keeps its size
 [Scratchpad]
 scratchpad-focus-next [<scratchpad>] | Focus the next visible scratchpad window
 scratchpad-toggle [<scratchpad>] | Show or hide the selected scratchpad windows
@@ -174,17 +175,25 @@ window-move-to-scratchpad [<scratchpad>] | Move the focused window into a scratc
 window-restore-from-scratchpad [<scratchpad>] | Return a scratchpad window to its saved workspace
 window-toggle-scratchpad [<scratchpad>] | Move the focused window to or from a scratchpad
 [Workspaces]
-column-move-to-workspace <workspace> [--output <output>] | Move the focused column to the selected workspace
+column-move-to-workspace <workspace> | Move the focused column to the named workspace
+column-move-to-workspace <workspace> --create | Move the focused column to the named workspace, creating it if needed
+column-move-to-workspace --index <position> [--output <output>] | Move the focused column to the workspace at that position
 column-move-to-workspace-next | Move the focused column to the next workspace
 column-move-to-workspace-previous | Move the focused column to the previous workspace
-window-move-to-workspace <workspace> [--output <output>] | Move the focused window to the selected workspace
+window-move-to-workspace <workspace> | Move the focused window to the named workspace
+window-move-to-workspace <workspace> --create | Move the focused window to the named workspace, creating it if needed
+window-move-to-workspace --index <position> [--output <output>] | Move the focused window to the workspace at that position
 window-move-to-workspace-next | Move the focused window to the next workspace
 window-move-to-workspace-previous | Move the focused window to the previous workspace
-window-move-to-workspace-silent <workspace> [--output <output>] | Move the focused window to a workspace without following
+window-move-to-workspace-silent <workspace> | Move the focused window to the named workspace without following
+window-move-to-workspace-silent <workspace> --create | Move it to the named workspace without following, creating it if needed
+window-move-to-workspace-silent --index <position> [--output <output>] | Move the focused window to the workspace at that position without following
 window-move-to-workspace-silent-next | Move the focused window to the next workspace silently
 window-move-to-workspace-silent-previous | Move the focused window to the previous workspace silently
 workspace-move-down | Move the focused workspace down the list
-workspace-move-to-output <destination> [<workspace>] [--output <output>] | Move the active or selected workspace to an output
+workspace-move-to-output <destination> | Move the active workspace to an output
+workspace-move-to-output <destination> <workspace> | Move the named workspace to an output
+workspace-move-to-output <destination> --index <position> [--output <output>] | Move the workspace at that position to an output
 workspace-move-to-output-down | Move the workspace to the output below
 workspace-move-to-output-left | Move the workspace to the output left
 workspace-move-to-output-next | Move the workspace to the next output
@@ -194,6 +203,9 @@ workspace-move-to-output-up | Move the workspace to the output above
 workspace-move-up | Move the focused workspace up the list
 workspace-next | Switch to the next workspace on this output
 workspace-previous | Switch to the previous workspace on this output
+workspace-return-home [<workspace>] | Return the active or named workspace to its home output
+workspace-return-home --index <position> [--output <output>] | Return the workspace at that position to its home output
+workspace-return-home --all | Return every moved workspace to its home output
 workspace-set-layout scrolling | Set the active workspace's layout to scrolling
 workspace-set-layout dwindle | Set the active workspace's layout to dwindle
 workspace-set-layout master | Set the active workspace's layout to master
@@ -203,18 +215,25 @@ workspace-set-layout toggle scrolling master | Cycle only the listed layouts (ed
 workspace-arrange scrolling | Stacking layout: arrange the windows with a temporary scrolling layout
 workspace-arrange dwindle | Stacking layout: arrange the windows with a temporary dwindle layout
 workspace-arrange master | Stacking layout: arrange the windows with a temporary master layout
+workspace-swap <workspace> | Swap the active workspace's windows with the named workspace's
+workspace-swap --index <position> [--output <output>] | Swap the active workspace's windows with those of the workspace at that position
 workspace-swap-active-output-down | Swap active workspace windows with the output below
 workspace-swap-active-output-left | Swap active workspace windows with the output left
 workspace-swap-active-output-next | Swap active workspace windows with the next output
 workspace-swap-active-output-previous | Swap active workspace windows with the previous output
 workspace-swap-active-output-right | Swap active workspace windows with the output right
 workspace-swap-active-output-up | Swap active workspace windows with the output above
-workspace-switch <workspace> [--output <output>] | Switch to the selected workspace
+workspace-switch <workspace> | Switch to the named workspace (a bare number is a name too)
+workspace-switch <workspace> --create | Switch to the named workspace, creating it on this output if needed
+workspace-switch <workspace> --pull | Bring the named workspace to the output you are on and show it
+workspace-switch --index <position> [--output <output>] | Switch to the workspace at that position on this output
 workspace-toggle-show-desktop | Minimize or restore the workspace's floating windows
 [Overview]
-overview-close | Close the workspace overview
+overview-close | Close the workspace overview or window spread
 overview-open | Open the workspace overview
+overview-open spread | Open the window spread
 overview-toggle | Open or close the workspace overview
+overview-toggle spread | Open or close the window spread
 [System]
 cheatsheet-close | Hide the keybind cheatsheet
 cheatsheet-open | Show the keybind cheatsheet
@@ -234,6 +253,9 @@ session-quit skip-confirmation | Quit the session immediately
 shortcuts-inhibit-toggle | Toggle shortcuts inhibition for the focused surface
 submap <name> | Enter a submap layer
 submap reset | Leave the current submap layer
+zoom-in | Magnify the output under the pointer one step
+zoom-out | Zoom the output under the pointer out one step
+zoom-reset | Unzoom the output under the pointer
 [Effects]
 effect-border-cycle [<pool>] [--window <window-id>] | Cycle the current or named border pool
 effect-border-reset [<window-id>] | Clear runtime state and resolve configuration
@@ -260,7 +282,8 @@ ANCHORS = ["top_left", "top_right", "bottom_left", "bottom_right", "top", "botto
 ARG_HELP = {
     "cmd": "command line, run through the shell, e.g. spawn kitty or spawn firefox",
     "name": "preset/pool name (effects) or submap name",
-    "workspace": "1-based position (digits) or a name; use --name <name> to force a name; add --output <output> to scope",
+    "workspace": "workspace name; a bare number is a name too (for positions use the --index form)",
+    "position": "1 to 64, counted on the output under the pointer, or on the --output given",
     "output": "connector or monitor name from `umbriel outputs`",
     "window-id": "window id from `umbriel windows`; leave out for the focused window",
     "delta": "signed -0.9 to 0.9; clamps to 0.1 and the layout's maximum",

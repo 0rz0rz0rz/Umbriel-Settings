@@ -10,7 +10,8 @@ import re
 import tomlkit
 
 from . import shortcuts
-from .fields import ENTRY_EDITORS, MAP_EDITORS, schema_prefix  # noqa: F401 (schema_prefix: entry_ops API)
+from .fields import MAP_EDITORS
+from .fields_rules import ENTRY_EDITORS, schema_prefix  # noqa: F401 (schema_prefix: entry_ops API)
 from .tomlops import ENV_NAME_RE, MISSING, RESERVED_ENV, delp, ensure_table, getp, parse_toml_value, putp, py, totext
 
 

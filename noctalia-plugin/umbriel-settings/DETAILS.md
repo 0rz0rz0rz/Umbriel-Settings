@@ -72,7 +72,8 @@ spring examples with one click and takes values without brackets (`0.05, 0.9, 0.
 spring's damping and stiffness); **Browse…** picks include files, effect shaders
 and ICC profiles in a file browser of its own (the panel stays above other windows), and for autostart
 commands lists the installed apps like the default apps do (a versioned AppImage becomes a command that runs its newest version, so updates keep autostarting). A keybind action's arguments (output, preset, pool,
-submap, scratchpad, workspace, anchor, `--output`) have lists too, `spawn` the installed apps, and a keybind's submap is a
+submap, scratchpad, workspace name, `--index` position, anchor, `--output`) have lists too (a bare number names a
+workspace since Umbriel 1.0: a notice offers `--index` instead), `spawn` the installed apps, and a keybind's submap is a
 list of the ones in use. Effect settings offer presets of their kind, pool presets are one list per row, and window
 rules offer your workspace, scratchpad and column names. Values the system lists (fonts, input devices, keyboard models,
 GPU paths and PCI addresses, ICC profiles, MIME types, connected outputs, XDG tags of open windows) get a list, with
@@ -259,6 +260,7 @@ A **Save** that picks a downloaded theme copies it into `$XDG_DATA_HOME/icons/<t
 `<theme>/.umbriel-settings.json`; a folder of that name it didn't install is never touched (the save is refused).
 A save with a queued removal deletes the theme after writing the config (a folder is first renamed to a hidden
 `.umbriel-settings-removing-…` name, so a kill halfway leaves nothing a cursor lookup finds; swept later).
+A theme a running **Try** can still go back to stays (the save says so); the next save after the Try removes it.
 Downloads from an older version of the extraction are deleted from the cache when the list is read.
 
 ### Title bars that follow Noctalia

@@ -99,12 +99,12 @@ Only one window runs at a time.
 
 | Item | Version |
 | --- | --- |
-| Umbriel Settings (app, AppImage and Noctalia plugin) | `0.3.0` |
-| Made for Umbriel | `0.1.0` |
+| Umbriel Settings (app, AppImage and Noctalia plugin) | `0.4.0` |
+| Made for Umbriel | `1.1.0` |
 | Needs Noctalia (plugin only) | `5.4.0` or newer (plugin API 43) |
-| Latest release | `0.3.0` |
+| Latest release | `0.4.0` |
 
-The version is shared by the app, the AppImage, the plugin and the git tag (`v0.3.0`). A fix raises PATCH; new
+The version is shared by the app, the AppImage, the plugin and the git tag (`v0.4.0`). A fix raises PATCH; new
 features, a new Umbriel version or a newer plugin API raise MINOR. **About** shows the targets. Releases up to
 `0.1.0-006` were named `<Umbriel version>-<build>`, all for Umbriel 0.1.0.
 

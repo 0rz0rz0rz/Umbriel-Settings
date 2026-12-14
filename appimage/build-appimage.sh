@@ -26,12 +26,12 @@ mkdir -p "$work/recipe" "$work/extra"
 cp "$here"/recipe/* "$work/recipe/"
 cp "$root/python/umbriel_settings/assets/icon.png" "$work/recipe/umbriel-settings.png"  # Icon= in the .desktop file
 cp "$root/python/requirements.txt" "$work/recipe/requirements.txt"
-cp -r "$root/python/umbriel_settings" "$work/extra/umbriel_settings"
-cp -r "$root/python/umbriel_core" "$work/extra/umbriel_core"
+cp -R "$root/python/umbriel_settings" "$work/extra/umbriel_settings"
+cp -R "$root/python/umbriel_core" "$work/extra/umbriel_core"
 # The app runs the plugin's Luau UI; host/paths.py finds this bundled copy first.
 plugin="$root/noctalia-plugin/umbriel-settings"
 mkdir -p "$work/extra/umbriel_settings/ui_shared"
-cp -r "$plugin"/{app.luau,lib,ui,pages,umbriel_settings.py} "$work/extra/umbriel_settings/ui_shared/"
+cp -R "$plugin"/{app.luau,lib,ui,pages,umbriel_settings.py} "$work/extra/umbriel_settings/ui_shared/"
 find "$work/extra" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 # --no-packaging leaves an AppDir; appimagetool is run here because python-appimage

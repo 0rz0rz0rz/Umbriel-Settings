@@ -1,4 +1,7 @@
 import os
+import re
+import shutil
+import subprocess
 import tempfile
 import textwrap
 import unittest
@@ -151,11 +154,25 @@ class RunActionTests(unittest.TestCase):
 
     def test_msg_argv_keeps_the_spawn_command_as_one_word(self):
         self.assertEqual(actions.msg_argv("spawn kitty --title 'a b'"), ["msg", "spawn", "kitty --title 'a b'"])
-        self.assertEqual(actions.msg_argv("workspace-focus --name 'my ws'"),
-                         ["msg", "workspace-focus", "--name", "my ws"])
+        self.assertEqual(actions.msg_argv("workspace-switch 'my ws' --create"),
+                         ["msg", "workspace-switch", "my ws", "--create"])
         self.assertEqual(actions.msg_argv("spawn\tkitty --hold"), ["msg", "spawn", "kitty --hold"])
         self.assertEqual(actions.msg_argv("spawn"), ["msg", "spawn", ""])
         self.assertEqual(actions.msg_argv("spawn-floating kitty --hold"), ["msg", "spawn-floating", "kitty --hold"])
+
+
+@unittest.skipUnless(shutil.which("umbriel"), "umbriel is not installed")
+class ActionCatalogTests(unittest.TestCase):
+    def test_catalog_matches_the_installed_umbriel(self):
+        """Every action `umbriel msg --help` lists is in the catalog, and the catalog lists no other: an Umbriel
+        update that adds or drops one fails here (sync-umbriel-schema)."""
+        text = subprocess.run(["umbriel", "msg", "--help"], capture_output=True, text=True, timeout=10,
+                              stdin=subprocess.DEVNULL, check=False).stdout
+        installed = set(re.findall(r"^ {2}([a-z][a-z0-9-]*)", text, re.MULTILINE))
+        self.assertGreater(len(installed), 50, text[:200])
+        listed = {template.split()[0] for template in actions.ACTION_TEMPLATES}
+        self.assertEqual(sorted(installed - listed), [], "actions missing from actions.ACTION_DOCS")
+        self.assertEqual(sorted(listed - installed), [], "actions Umbriel no longer has")
 
 
 class MetaPickerTests(unittest.TestCase):
@@ -183,7 +200,7 @@ class MetaPickerTests(unittest.TestCase):
         self.assertEqual(fields["window_rule:default_scrolling_column"]["names_from"], "column")
         workspace = fields["window_rule:default_workspace"]
         self.assertEqual((workspace["kind"], workspace["names_from"], workspace["choices"][:2]),
-                         ("combo", "workspace", ["1", "2"]))
+                         ("combo", "workspace:quoted", ["1", "2"]))
         self.assertEqual(fields["appearance.title_bar.font"]["choices_from"], "fonts")
         self.assertEqual(fields["input.keyboard.model"]["choices_from"], "keyboard-models")
         self.assertEqual(fields["input_device:name"]["choices_from"], "input-devices")

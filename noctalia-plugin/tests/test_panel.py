@@ -19,6 +19,20 @@ class ManifestTests(unittest.TestCase):
         self.assertRegex(manifest, r'\[\[widget\]\]\s+id\s*=\s*"settings"\s+entry\s*=\s*"bar\.luau"')
         self.assertRegex(manifest, r'\[\[panel\]\]\s+id\s*=\s*"main"')
 
+    def test_every_command_the_helper_runs_is_a_declared_dependency(self):
+        # community rule: plugin.toml `dependencies` (and README Requirements) name every command the plugin runs
+        import tomllib
+        declared = set(tomllib.loads((PLUGIN / "plugin.toml").read_text())["dependencies"])
+        launch = re.compile(r'(?:subprocess\.(?:run|Popen|call|check_call|check_output)\(\s*\[\s*'
+                            r'|shutil\.which\(\s*)"([A-Za-z0-9._-]+)"')
+        sources = sorted(PLUGIN.glob("*.py")) + sorted((PLUGIN / "umbriel_core").glob("*.py"))
+        for path in sources:
+            for command in launch.findall(path.read_text(encoding="utf-8")):
+                self.assertIn(command, declared, f"{path.name} runs {command}")
+        readme = (PLUGIN / "README.md").read_text(encoding="utf-8").split("## Requirements", 1)[1].split("\n## ")[0]
+        for command in declared - {"python-tomlkit"}:
+            self.assertIn(f"`{command}`", readme, "README Requirements")
+
     def test_every_luau_file_starts_with_nonstrict(self):
         # the community-plugins convention, matching that repo's .luaurc (a plain comment to Lua)
         for path in sorted(PLUGIN.rglob("*.luau")):

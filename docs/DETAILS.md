@@ -93,8 +93,9 @@ Bézier and spring curves first, then all of Umbriel's built-in ones (the Animat
 click and takes values without brackets: `0.05, 0.9, 0.1, 1` or `1.0, 900` for damping and stiffness), effect settings offer your effect presets and pools, and output settings (X11 primary
 output, tablet/touch mapping, a rule's output) offer your configured and connected outputs, all still with
 **Custom…**; effect settings only offer presets (and pools) of the right kind, a pool's preset names are one list per
-row, a rule's workspace, scratchpad and scrolling column offer the names you defined, and the output's workspaces
-setting is a choice of dynamic, a count or names. Curves, presets and pools from your include files count too.
+row, a rule's workspace (a position, or a name you defined: `"4"` in quotes is the workspace named 4), scratchpad
+and scrolling column offer the names you defined, and the output's workspaces setting is a choice of dynamic, a
+count, names or global. Curves, presets and pools from your include files count too.
 Values the system can list get a list too, with typing always possible: title/tab bar fonts (`fc-list`, the size is
 kept), input device and keyboard model names, the GPU paths and PCI addresses to ignore, ICC profiles, MIME types of
 the default apps, and, for a rule's match, the connected outputs and the XDG tags of open windows. A hot corner's action
@@ -135,8 +136,10 @@ In groups (a shortcut used twice shows **conflict**): build shortcuts from modif
 repeat/locked options, and lock shortcuts against accidental changes. **Run now** (click twice) sends the
 action to Umbriel once so you can see what it does; actions that end the session, close or kill the focused
 window, turn screens off or enter a submap are refused. When an action takes an output, effect preset or
-pool, submap, scratchpad, workspace (number or name) or anchor, a list offers the choices, each argument with its own
-list (`--output` too); `spawn` offers the installed apps. A keybind's submap is a list of the ones in use, or a new name. Drag groups and shortcuts by their
+pool, submap, scratchpad, workspace or anchor, a list offers the choices, each argument with its own
+list (`--output` too); `spawn` offers the installed apps. Workspace actions come in two forms, as in Umbriel 1.0 and
+later: by name (with `--create` or `--pull`) or by position (`--index N`); a bare number is a name, so a keybind
+such as `workspace-switch 3` that no workspace is named after gets a notice and a **Use --index 3** button. A keybind's submap is a list of the ones in use, or a new name. Drag groups and shortcuts by their
 grip to reorder them, or move them into another group (↑/↓ buttons do the same without a mouse); the
 `[keybinds]` table is saved in that order.
 

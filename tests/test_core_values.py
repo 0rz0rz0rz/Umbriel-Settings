@@ -4,7 +4,7 @@ import unittest
 
 import tomlkit
 
-from umbriel_core import fields, keybinds
+from umbriel_core import fields, fields_rules, keybinds
 from umbriel_core.fields import F
 from umbriel_core.help import FIELD_HELP, GROUP_HELP, setting_help_text
 from umbriel_core.tomlops import getp, parse_toml_value
@@ -50,7 +50,11 @@ class FromUiTests(unittest.TestCase):
         self.assertEqual(from_ui(field, "music"), "music")
         self.assertEqual(from_ui(field, "2nd"), "2nd")
         self.assertEqual((to_ui(field, 3), to_ui(field, "music")), ("3", "music"))
-        for bad in ("", "  ", None, 4):
+        # a workspace named "4" (Umbriel 1.0 named workspaces) stays a name: quoted in the box, a string in TOML
+        self.assertEqual(to_ui(field, "4"), '"4"')
+        self.assertEqual(from_ui(field, '"4"'), "4")
+        self.assertEqual(from_ui(field, '"music"'), "music")
+        for bad in ("", "  ", None, 4, '""'):
             with self.assertRaises(ValueError):
                 from_ui(field, bad)
 
@@ -117,7 +121,7 @@ class HelpCoverageTests(unittest.TestCase):
         self.assertIn(FIELD_HELP["Enabled"], setting_help_text(field, "Session"))
 
     def test_every_window_rule_match_condition_has_its_own_help(self):
-        for field in fields.WINDOW_RULE:
+        for field in fields_rules.WINDOW_RULE:
             if field.label.startswith("Match "):
                 with self.subTest(label=field.label):
                     self.assertIn(field.label, FIELD_HELP)
@@ -139,9 +143,10 @@ class HelpCoverageTests(unittest.TestCase):
                 for item in value.values():
                     visit(item)
 
-        for name, value in vars(fields).items():
-            if name.isupper():
-                visit(value)
+        for module in (fields, fields_rules):
+            for name, value in vars(module).items():
+                if name.isupper():
+                    visit(value)
         self.assertEqual(sorted(set(FIELD_HELP) - labels), [])
         self.assertEqual(sorted(set(GROUP_HELP) - groups), [])
 

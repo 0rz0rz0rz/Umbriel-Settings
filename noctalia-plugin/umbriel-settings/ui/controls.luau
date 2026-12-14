@@ -237,9 +237,9 @@ local function modeControl(ctx, spec)
   return { resSelect, rateSelect }
 end
 
--- Output `workspaces` (meta `picker = "workspaces"`; the value is TOML text): "dynamic", a count, or a list of
--- names. A select for which one, then the number or the comma-separated names.
-local WORKSPACE_MODES = { "Dynamic", "Fixed number", "Named workspaces" }
+-- Output `workspaces` (meta `picker = "workspaces"`; the value is TOML text): "dynamic", a count, a list of
+-- names or "global" (named workspaces only). A select for which one, then the number or the comma-separated names.
+local WORKSPACE_MODES = { "Dynamic", "Fixed number", "Named workspaces", "Global (named only)" }
 local function workspaceNames(text)
   local names = {}
   for part in string.gmatch(string.sub(text, 2, -2) .. ",", "([^,]*),") do
@@ -256,16 +256,17 @@ local function workspacesControl(ctx, spec, effective)
   local key = spec.key
   local text = type(effective) == "string" and noctalia.string.trim(effective) or ""
   local mode = 1
-  if string.match(text, "^%d+$") then mode = 2 elseif string.sub(text, 1, 1) == "[" then mode = 3 end
+  if string.match(text, "^%d+$") then mode = 2 elseif string.sub(text, 1, 1) == "[" then mode = 3
+  elseif string.match(text, "^[\"']global[\"']$") then mode = 4 end
   local select = ui.select({ key = key .. ":select", options = WORKSPACE_MODES, selectedIndex = mode - 1, flexGrow = 1,
     controlSize = "sm", onChange = function(value)
       local chosen = (tonumber(value) or 0) + 1
       if chosen == mode then return end
-      spec.onSet(chosen == 1 and '"dynamic"' or chosen == 2 and "4" or '["A", "B"]')
+      spec.onSet(({ '"dynamic"', "4", '["A", "B"]', '"global"' })[chosen])
       ctx.bump(key)
       ctx.render()
     end })
-  if mode == 1 then return { select } end
+  if mode == 1 or mode == 4 then return { select } end
   if mode == 2 then
     return { select, ui.input({ key = key .. ":count:" .. ctx.gen(key), value = text, width = 80, controlSize = "sm",
       placeholder = "Count", onChange = function(typed)

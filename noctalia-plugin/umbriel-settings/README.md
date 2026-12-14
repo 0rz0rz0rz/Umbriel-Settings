@@ -17,8 +17,8 @@ runs and downloads.
 | --- | --- |
 | ID | `0rz0rz0rz/umbriel-settings` |
 | Entries | Bar widget: `settings`; panel: `main` |
-| Version | `0.3.0` |
-| Made for Umbriel | `0.1.0` |
+| Version | `0.4.0` |
+| Made for Umbriel | `1.1.0` |
 | Needs Noctalia | `5.4.0` or newer (plugin API 43) |
 
 ## Requirements
@@ -33,6 +33,8 @@ runs and downloads.
 - Optional: `gio` (open the standalone app), `xdg-open` or an
   editor command set under **About** (**Edit file**; `xdg-open` also opens the cursor theme folder), and `notify-send` (the message when a display **Try**
   went back on its own while the panel was closed). Buttons explain what's missing.
+- Optional: `fc-list` (fontconfig: the font lists; without it fonts are typed by hand) and `gsettings` (GNOME
+  apps get the icon and cursor theme; without it only the GTK/Qt/KDE files are written).
 - Optional: internet access for **Community shaders** (Effects page) and the **Cursor/Icon theme** stores, only when
   you browse or download them.
 

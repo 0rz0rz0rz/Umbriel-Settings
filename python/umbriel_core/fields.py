@@ -31,6 +31,9 @@ VRR = ["disabled", "always", "fullscreen"]
 OUTPUT_VRR = VRR + ["fullscreen_any"]
 HDR = ["off", "on", "auto", "fullscreen"]
 ACCEL = ["flat", "adaptive"]
+GESTURES = ["none", "workspaces", "overview", "overview_spread"]
+DROP_ZONE_ACTIONS = ["region", "maximize", "none"]
+DROP_ZONES = ["left", "right", "top", "bottom", "top_left", "top_right", "bottom_left", "bottom_right"]
 
 
 def layout_fields(p, opt=False):
@@ -58,6 +61,13 @@ def scrolling(p, opt=False):
         F("Center focused", f"{p}.scrolling.center_focused", "choice", "never", ["never", "always", "on_overflow"], opt),
         F("Center column picked in overview", f"{p}.scrolling.center_on_overview_select", "bool", False, None, opt),
     ]
+
+
+def stacking(p, opt=False):
+    """Fields for the stacking layout (drop zones and what each one does) under `<p>.stacking`."""
+    return [F("Drop zones (pointer snapping)", f"{p}.stacking.drop_zones", "bool", True, None, opt)] + [
+        F(f"Drop zone {zone.replace('_', ' ')}", f"{p}.stacking.drop_zone_actions.{zone}", "choice",
+          "maximize" if zone == "top" else "region", DROP_ZONE_ACTIONS, opt) for zone in DROP_ZONES]
 
 
 def master(p, opt=False):
@@ -229,6 +239,8 @@ TABS["Input"] = [
         F("Let apps start window drags", "input.client_window_drag", "bool", True, None, True),
         F("Other button during drag", "input.window_drag_toggle", "choice", "none", ["none", "floating", "pinned"], True),
         F("Mod+right double click", "input.mod_right_double_click", "choice", "none", ["none", "maximize"], True),
+        F("Resize tiled windows by their edges", "input.tiled_edge_resize", "bool", False, None, True),
+        F("Let X11 apps control the desktop", "input.x11_input_allow", "bool", False, None, True),
     ]),
     ("Keyboard", [
         F("Layout (e.g. us,de)", "input.keyboard.layout", "str", "", None, True),
@@ -257,12 +269,18 @@ TABS["Input"] = [
         F("Tap button map", "input.touchpad.tap_button_map", "choice", "left_middle_right",
           ["left_right_middle", "left_middle_right"], True),
     ]),
+    ("Touchpad gestures", [
+        F(f"{fingers.capitalize()} fingers {way}", f"input.touchpad.gestures.{fingers}_finger.{way}", "choice",
+          default, GESTURES, True)
+        for fingers, defaults in (("three", ("workspaces",) * 4), ("four", ("overview", "overview_spread", "none", "none")))
+        for way, default in zip(("up", "down", "left", "right"), defaults, strict=True)
+    ]),
     ("Mouse", [
         F("Natural scroll", "input.mouse.natural_scroll", "bool", False, None, True),
         F("Left handed", "input.mouse.left_handed", "bool", False, None, True),
         F("Acceleration profile (or custom ...)", "input.mouse.accel_profile", "combo", "flat", ACCEL, True),
         F("Sensitivity", "input.mouse.sensitivity", "float", 0.0, (-1.0, 1.0), True),
-        F("Scroll wheel step (px)", "input.mouse.scroll_wheel_step", "int", 60, (1, 1000), True),
+        F("Scroll factor (number or {horizontal,vertical})", "input.mouse.scroll_factor", "raw", 1.0, None, True),
         F("Scroll button", "input.mouse.scroll_button", "choice", "MouseBack",
           ["MouseLeft", "MouseRight", "MouseMiddle", "MouseBack", "MouseForward"], True),
         F("Scroll button lock", "input.mouse.scroll_button_lock", "bool", False, None, True),
@@ -288,6 +306,7 @@ TABS["Input"] = [
         F("Hide when typing", "input.cursor.hide_when_typing", "bool", False, None, True),
         F("Hide on touch", "input.cursor.hide_on_touch", "bool", True, None, True),
         F("Hide after inactivity (ms, 0 = never)", "input.cursor.hide_timeout_ms", "int", 0, (0, 3600000), True),
+        F("Move to newly opened windows", "input.cursor.warp_on_open", "bool", False, None, True),
     ]),
     ("Drag edge scroll", [
         F("Enabled", "input.drag_edge_scroll.enabled", "bool", True, None, True),
@@ -299,18 +318,18 @@ TABS["Input"] = [
         F("Focus follows mouse", "input.focus.follows_mouse", "choice", "off", ["off", "sloppy", "always"], True),
         F("Max scroll to reveal (viewports)", "input.focus.follows_mouse_max_scroll", "float", 0.5, (0.0, 100.0), True),
         F("Hover raises window", "input.focus.hover_raises", "bool", True, None, True),
+        F("Hover raise delay (ms)", "input.focus.hover_raise_delay_ms", "int", 0, (0, 10000), True),
         F("Refocus raises window", "input.focus.refocus_raises", "bool", True, None, True),
     ]),
 ]
 
 TABS["Layout"] = [
     ("Shared", layout_fields("layout", True) + struts("layout", True)),
-    ("Scrolling", scrolling("layout", True)),
+    ("Scrolling", scrolling("layout", True)
+     + [F("Scroll step (px)", "layout.scrolling.scroll_step", "int", 60, (1, 1000), True)]),
     ("Dwindle", dwindle("layout", True)),
     ("Master", master("layout", True)),
-    ("Stacking", [
-        F("Drop zones (pointer snapping)", "layout.stacking.drop_zones", "bool", True, None, True),
-    ]),
+    ("Stacking", stacking("layout", True)),
     ("Tab groups", [
         F("Default display", "layout.tabs.default_display", "choice", "normal", ["normal", "tabbed"], True),
         F("New tab position", "layout.tabs.new_tab_position", "choice", "end", ["end", "after_active"], True),
@@ -324,6 +343,8 @@ TABS["Workspaces"] = [
     ("Global", [
         F("Back and forth", "workspaces.back_and_forth", "bool", False, None, True),
         F("Empty workspace above", "workspaces.empty_above", "bool", False, None, True),
+        F("Switching to a workspace on another output", "workspaces.cross_output_switch", "choice", "focus",
+          ["focus", "pull"], True),
     ]),
     ("Overview", [
         F("Zoom", "overview.zoom", "float", 0.5, (0.1, 0.75), True),
@@ -333,6 +354,14 @@ TABS["Workspaces"] = [
         F("Workspace wallpaper", "overview.workspace_wallpaper", "bool", True, None, True),
         F("Shortcut badges", "overview.shortcuts", "bool", True, None, True),
         F("Shortcut keys", "overview.shortcut_keys", "str", "1234567890", None, True),
+        F("Window titles", "overview.titles", "bool", True, None, True),
+        F("Close buttons", "overview.close_buttons", "bool", True, None, True),
+        F("Navigate with right-button drag", "overview.right_button_pan", "bool", False, None, True),
+    ]),
+    ("Spread overview", [
+        F("Every workspace", "overview.spread.all_workspaces", "bool", True, None, True),
+        F("Every output", "overview.spread.all_outputs", "bool", True, None, True),
+        F("Workspace strip", "overview.spread.workspace_strip", "bool", True, None, True),
     ]),
 ]
 
@@ -358,6 +387,8 @@ TABS["Animation"] = [
     anim("windows_move", "Windows moving", "spring:1,800"),
     anim("windows_resize", "Windows resizing", "spring:1,900", effect=False),
     anim("windows_opacity", "Window opacity and blur", "spring:1,900", effect=False),
+    anim("windows_minimize", "Floating windows minimizing", "spring:1,1200", effect=False, extras=[
+        A("windows_minimize.scale", "Scale", "float", 0.5, (0.1, 1.0))]),
     anim("workspaces", "Workspace switching", "spring:1,800", extras=[
         A("workspaces.style", "Style", "choice", "slide", ["slide", "reveal"])]),
     anim("overview", "Overview", "spring:1,800", extras=[
@@ -368,7 +399,7 @@ TABS["Animation"] = [
     anim("dialogs", "Modal dialogs", "easeout", effect=False, extras=[
         A("dialogs.dim", "Parent dim", "float", 0.3, (0.0, 1.0))]),
     anim("border", "Focus border", "spring:1,900"),
-    anim("dim_unfocused", "Dim unfocused windows", "easeout", enabled=False, extras=[
+    anim("dim_unfocused", "Dim unfocused windows", "easeout", extras=[
         A("dim_unfocused.dim", "Dim", "float", 0.0, (0.0, 1.0))]),
     anim("layers", "Layer-shell surfaces", "easeout", enabled=False),
     ("Drag physics", [
@@ -392,228 +423,6 @@ TABS["Animation"] = [
     ]),
 ]
 
-MATCH_BOOLS = [("focused", "is_focused"), ("floating", "is_floating"), ("maximized to edges", "is_maximized_to_edges"),
-               ("pinned", "is_pinned"), ("in scratchpad", "is_scratchpad"), ("only tiled window", "is_alone"),
-               ("fullscreen", "is_fullscreen"), ("maximized", "is_maximized"),
-               ("only window on workspace", "is_only_window"), ("is dialog", "is_dialog"),
-               ("is cast target", "is_cast_target"), ("at startup (first 60 s)", "at_startup")]
-
-WINDOW_RULE = (
-    [F("app_id (regex or [array])", "match.app_id", "strorlist", "", None, True),
-     F("title (regex or [array])", "match.title", "strorlist", "", None, True),
-     F("xdg_tag (regex or [array])", "match.xdg_tag", "strorlist", "", None, True),
-     F("output (regex or [array])", "match.output", "strorlist", "", None, True),
-     F("content_type", "match.content_type", "choice", "none", ["none", "photo", "video", "game"], True),
-     F("layout", "match.layout", "enumset", None, LAYOUTS, True)]
-    + [F("Match " + lbl, "match." + k, "bool", True, None, True) for lbl, k in MATCH_BOOLS]
-    + [F("Open on output", "default_output", "str", "", None, True),
-       F("Open on workspace", "default_workspace", "namenum", 1, None, True),
-       F("Open in scratchpad", "default_scratchpad", "str", "", None, True),
-       F("Open fullscreen", "default_fullscreen", "bool", True, None, True),
-       F("Open floating", "default_floating", "bool", True, None, True),
-       F("Open maximized", "default_maximize", "bool", True, None, True),
-       F("Open maximized to edges", "default_maximize_to_edges", "bool", True, None, True),
-       F("Takes focus", "default_focused", "bool", True, None, True),
-       F("Open pinned", "default_pinned", "bool", True, None, True),
-       F("Named scrolling column", "default_scrolling_column", "str", "", None, True),
-       F("Column order", "default_scrolling_column_order", "int", 0, (-2147483648, 2147483647), True),
-       F("Column display", "default_column_display", "choice", "normal", ["normal", "tabbed"], True),
-       F("Attach modal dialogs to parent", "attach_to_parent", "bool", True, None, True),
-       F("Floating size px", "default_floating_size_px", "table", {"width": 800, "height": 600}, ("width", "height"), True),
-       F("Floating size fraction", "default_floating_size", "table", {"width": 0.5, "height": 0.5}, ("width", "height"), True),
-       F("Scrolling extent px", "default_scrolling_extent_px", "int", 800, (1, 100000), True),
-       F("Scrolling extent fraction", "default_scrolling_extent", "float", 0.5, (0.1, 4.0), True),
-       F("Floating position", "default_position", "table", {"x": 0, "y": 0, "anchor": "center"}, ("x", "y", "anchor"), True),
-       F("Opacity", "opacity", "float", 1.0, (0.0, 1.0), True),
-       F("Dim behind", "dim_behind", "float", 0.0, (0.0, 1.0), True),
-       F("Border effect when unfocused", "border_effect_unfocused", "bool", False, None, True),
-       F("Blur", "blur", "bool", True, None, True),
-       F("Blur popups", "blur_popups", "bool", True, None, True),
-       F("Blur ignore alpha", "blur_ignore_alpha", "float", 0.4, (0.0, 1.0), True),
-       F("Blur optimized", "blur_optimized", "bool", True, None, True),
-       F("Confine pointer", "confine_pointer", "bool", False, None, True),
-       F("Touchpad scroll factor", "touchpad_scroll_factor", "float", 1.0, (0.1, 10.0), True),
-       F("Block screen capture", "block_capture", "bool", True, None, True),
-       F("Allow shortcuts inhibit", "allow_shortcuts_inhibit", "bool", True, None, True),
-       F("Background render", "background_render", "bool", False, None, True),
-       F("Focus on activate", "focus_on_activate", "bool", False, None, True),
-       F("VRR", "vrr", "choice", "always", VRR, True),
-       F("Tearing", "tearing", "bool", True, None, True),
-       F("HDR", "hdr", "choice", "auto", HDR, True),
-       F("Border color focused", "border_color_focused", "color", "#7AA3FFFF", None, True),
-       F("Border color unfocused", "border_color_unfocused", "color", "#292933FF", None, True),
-       F("Border color outer", "border_color_outer", "color", "#1A1A1FFF", None, True),
-       F("Border width", "border_width", "int", 2, (0, 100), True),
-       F("Outer border width", "outer_border_width", "int", 0, (0, 100), True),
-       F("Title bar", "title_bar", "choice", "on", ON_OFF, True),
-       F("Title bar buttons", "title_bar_buttons", "list", ["close"], TITLE_BAR_BUTTONS, True),
-       F("Corner radius", "corner_radius", "int", 10, (0, 100), True),
-       F("Shadow", "shadow", "bool", True, None, True),
-       F("Border effect", "border_effect", "str", "", None, True),
-       F("Window effect", "window_effect", "str", "", None, True)])
-
-LAYER_RULE = [
-    F("namespace (regex or [array])", "match.namespace", "strorlist", "", None, True),
-    F("layer", "match.layer", "choice", "top", ["background", "bottom", "top", "overlay"], True),
-    F("Match at startup (first 60 s)", "match.at_startup", "bool", True, None, True),
-    F("Blur", "blur", "bool", True, None, True),
-    F("Blur popups", "blur_popups", "bool", True, None, True),
-    F("Blur ignore alpha", "blur_ignore_alpha", "float", 0.4, (0.0, 1.0), True),
-    F("Blur optimized", "blur_optimized", "bool", True, None, True),
-    F("Dim behind", "dim_behind", "float", 0.0, (0.0, 1.0), True),
-]
-
-WORKSPACE_RULE = (
-    [F("Name", "name", "str", "", None, True), F("Index (1-64)", "index", "int", 1, (1, 64), True),
-     F("Output", "output", "str", "", None, True)]
-    + layout_fields("layout", True) + struts("layout", True)
-    + scrolling("layout", True) + master("layout", True) + dwindle("layout", True)
-    + [F("Stacking drop zones", "layout.stacking.drop_zones", "bool", True, None, True),
-       F("Tab default display", "layout.tabs.default_display", "choice", "normal", ["normal", "tabbed"], True),
-       F("Tab new position", "layout.tabs.new_tab_position", "choice", "end", ["end", "after_active"], True),
-       F("Tab wrap focus", "layout.tabs.wrap_focus", "bool", True, None, True),
-       F("Tab wheel switches tabs", "layout.tabs.scroll_switches_tabs", "bool", True, None, True),
-       F("Tab middle click closes", "layout.tabs.middle_click_closes", "bool", False, None, True)])
-
-SECURITY_RULE = [
-    F("app_id (regex or [array])", "match.app_id", "strorlist", "", None, True),
-    F("sandbox_engine (regex or [array])", "match.sandbox_engine", "strorlist", "", None, True),
-    F("Allowed protocol globals (comma separated)", "allow_globals", "list", [], None, True),
-]
-
-OUTPUT = [
-    F("Enabled", "enabled", "bool", True, None, True),
-    F("Focus cursor here at startup", "focus_at_startup", "bool", False, None, True),
-    F("Mode (e.g. 2560x1440@144)", "mode", "str", "", None, True),
-    F("Position", "position", "table", [0, 0], ("x", "y"), True),
-    F("Scale", "scale", "float", 1.0, (0.25, 4.0), True),
-    F("Transform", "transform", "choice", "normal",
-      ["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"], True),
-    F("VRR", "vrr", "choice", "disabled", OUTPUT_VRR, True),
-    F("Tearing", "tearing", "bool", False, None, True),
-    F("Direct scanout", "direct_scanout", "bool", True, None, True),
-    F("HDR", "hdr", "choice", "off", HDR, True),
-    F("SDR white (cd/m2)", "sdr_white", "float", 203.0, (80.0, 1000.0), True),
-    F("SDR transfer", "sdr_transfer", "choice", "gamma22", ["gamma22", "srgb"], True),
-    F("SDR gamut", "sdr_gamut", "choice", "native", ["srgb", "native"], True),
-    F("Color profile (none, edid or ICC path)", "color_profile", "combo", "none", ["none", "edid"], True),
-    F("Bit depth", "bit_depth", "int", 8, (8, 10), True),
-    F("Screen-cast effect", "screen_cast_effect", "str", "", None, True),
-    F("Workspaces (\"dynamic\", 5 or [\"A\",\"B\"])", "workspaces", "raw", "dynamic", None, True),
-    F("Min workspaces", "min_workspaces", "int", 1, (1, 64), True),
-    F("Cyclic workspaces", "cyclic_workspaces", "bool", False, None, True),
-    F("Workspace axis", "workspace_axis", "choice", "vertical", ["vertical", "horizontal"], True),
-    F("Layout mode", "layout.mode", "choice", "scrolling", LAYOUTS, True),
-    F("Scrolling default width fraction", "layout.scrolling.default_extent_fraction", "float", 0.5, (0.1, 4.0), True),
-    F("Screen effect", "screen_effect", "str", "", None, True),
-]
-
-INPUT_DEVICE = [
-    F("Device name (exact, from libinput list-devices)", "name", "str", "", None, True),
-    F("Enabled", "enabled", "bool", True, None, True),
-    F("Keyboard layout", "layout", "str", "", None, True),
-    F("Keyboard variant", "variant", "str", "", None, True),
-    F("Keyboard model", "model", "str", "", None, True),
-    F("Repeat rate", "repeat_rate", "int", 25, (0, 1000), True),
-    F("Repeat delay", "repeat_delay", "int", 600, (0, 10000), True),
-    F("XKB options", "options", "str", "", None, True),
-    F("Tap to click", "tap", "bool", True, None, True),
-    F("Tap and drag", "tap_and_drag", "bool", False, None, True),
-    F("Drag lock", "drag_lock", "choice", "off", ["off", "timeout", "sticky"], True),
-    F("Tap button map", "tap_button_map", "choice", "left_right_middle", ["left_right_middle", "left_middle_right"], True),
-    F("Disable while typing", "disable_while_typing", "bool", True, None, True),
-    F("Scroll button lock", "scroll_button_lock", "bool", False, None, True),
-    F("Natural scroll", "natural_scroll", "bool", False, None, True),
-    F("Left handed", "left_handed", "bool", False, None, True),
-    F("Acceleration profile", "accel_profile", "combo", "flat", ACCEL, True),
-    F("Sensitivity", "sensitivity", "float", 0.0, (-1.0, 1.0), True),
-    F("Scroll method", "scroll_method", "choice", "two_finger", ["two_finger", "edge", "none"], True),
-    F("Click method", "click_method", "choice", "clickfinger", ["button_areas", "clickfinger"], True),
-    F("Scroll button", "scroll_button", "choice", "MouseBack",
-      ["MouseLeft", "MouseRight", "MouseMiddle", "MouseBack", "MouseForward"], True),
-]
-
-SCRATCHPAD = [F("Name", "name", "str", "", None, True),
-              F("Spawn when empty (command)", "spawn_when_empty", "str", "", None, True),
-              F("Keep window size proportional across monitors", "proportional_size", "bool", False, None, True),
-              F("Hide when empty", "hide_when_empty", "bool", False, None, True),
-              F("Hide when a window behind it is used", "modal", "bool", True, None, True),
-              F("Stay up across workspace switches", "sticky", "bool", False, None, True)]
-
-EFFECT_KINDS = ["animation", "border", "window", "screen", "cursor"]
-EFFECT_PRESET_GROUPS = [
-    ("Preset", [
-        F("Kind", "kind", "choice", "window", EFFECT_KINDS),
-        F("Shader file (relative to this config)", "shader", "str", "", None, True),
-        F("Enable palette uniforms", "palette", "bool", False, None, True),
-    ]),
-    ("Border-only settings", [
-        F("Padding (px)", "padding", "int", 0, (0, 1024), True),
-        F("Speed", "speed", "float", 1.0, (0.0, 10.0), True),
-        F("Animated", "animated", "bool", True, None, True),
-        F("Window overlay preset", "overlay", "str", "", None, True),
-        F("Light spread (px)", "light.spread", "int", 80, (1, 256), True),
-        F("Light intensity", "light.intensity", "float", 1.0, (0.0, 4.0), True),
-        F("Light threshold", "light.threshold", "float", 0.5, (0.0, 1.0), True),
-    ]),
-    ("Cursor-only settings", [
-        F("Radius (px; 0 covers the output)", "radius", "int", 0, (0, 4096), True),
-    ]),
-]
-EFFECT_POOL_GROUPS = [
-    ("Pool", [
-        F("Kind", "kind", "choice", "window", ["border", "window", "screen", "cursor"]),
-        F("Preset names", "choose", "list", [], None),
-        F("Selection policy", "selection", "choice", "unused_first",
-          ["unused_first", "round_robin", "random"], True),
-    ]),
-]
-
-
-def regroup(fields, rules):
-    """Split a flat field list into titled groups; the first matching rule wins.
-
-    `rules` is [(title, predicate(path) -> bool), ...]. Empty groups are dropped.
-    """
-    out = {t: [] for t, _ in rules}
-    for f in fields:
-        for t, pred in rules:
-            if pred(f.path):
-                out[t].append(f)
-                break
-    return [(t, fs) for t, fs in out.items() if fs]
-
-
-LOOK_KEYS = ("opacity", "dim_behind", "corner_radius", "shadow", "outer_border_width", "window_effect")
-WINDOW_RULE_GROUPS = regroup(WINDOW_RULE, [
-    ("Match (which windows)", lambda p: p[0] == "match"),
-    ("Open placement", lambda p: p[0].startswith("default_") or p[0] == "attach_to_parent"),
-    ("Look (opacity, blur, borders, title bar)",
-     lambda p: p[0] in LOOK_KEYS or p[0].startswith(("blur", "border", "title_bar"))),
-    ("Behavior (pointer, VRR, HDR, ...)", lambda p: True),
-])
-WORKSPACE_RULE_GROUPS = regroup(WORKSPACE_RULE, [
-    ("Identity", lambda p: p[0] in ("name", "index", "output")),
-    ("Struts", lambda p: "struts" in p),
-    ("Scrolling layout", lambda p: "scrolling" in p),
-    ("Master layout", lambda p: "master" in p),
-    ("Dwindle layout", lambda p: "dwindle" in p),
-    ("Stacking layout", lambda p: "stacking" in p),
-    ("Tab groups", lambda p: "tabs" in p),
-    ("Layout", lambda p: True),
-])
-# A scratchpad takes the same layout keys as a [[workspace]] (Umbriel defaults it to stacking when no mode is set).
-SCRATCHPAD_LAYOUT_GROUPS = [(t if t != "Layout" else "Layout (as in workspace rules)", fs)
-                            for t, fs in WORKSPACE_RULE_GROUPS if t != "Identity"]
-OUTPUT_GROUPS = regroup(OUTPUT, [
-    ("Basics", lambda p: p[0] in ("enabled", "focus_at_startup", "mode", "position", "scale", "transform")),
-    ("Display features (VRR, HDR, ...)",
-     lambda p: p[0] in ("vrr", "tearing", "direct_scanout", "hdr", "sdr_white", "sdr_transfer",
-                       "sdr_gamut", "color_profile", "bit_depth", "screen_cast_effect")),
-    ("Workspaces and layout", lambda p: True),
-])
-
-
 # Navigation order shared by the app sidebar and the plugin home page.
 NAV_SECTIONS = [
     ("Desktop", ["User folders", "Default apps", "Icon theme"]),
@@ -625,22 +434,7 @@ NAV_SECTIONS = [
                            "Scratchpads", "Input devices", "Security rules", "Environment"]),
 ]
 
-# Entry editors and key/value maps (plain data here, so schema checks need no tomlkit; entry_ops edits them).
-# id: (page, title, TOML path, mode, groups, collapsible)
-ENTRY_EDITORS = {
-    "output": ("Outputs", "Outputs (connector or monitor)", "output", "map", OUTPUT_GROUPS, True),
-    "window_rule": ("Window rules", "[[window_rule]]", "window_rule", "aot", WINDOW_RULE_GROUPS, True),
-    "layer_rule": ("Layer rules", "[[layer_rule]]", "layer_rule", "aot", [("Layer rule", LAYER_RULE)], False),
-    "workspace": ("Workspace rules", "[[workspace]]", "workspace", "aot", WORKSPACE_RULE_GROUPS, True),
-    "security_context_rule": ("Security rules", "[[security_context_rule]]", "security_context_rule", "aot",
-                              [("Security context rule", SECURITY_RULE)], False),
-    "scratchpad": ("Scratchpads", "[[scratchpad]]", "scratchpad", "aot", [("Scratchpad", SCRATCHPAD)] + SCRATCHPAD_LAYOUT_GROUPS, False),
-    "input_device": ("Input devices", "[[input.device]]", "input.device", "aot",
-                     [("Device override", INPUT_DEVICE)], False),
-    "effect_preset": ("Effects", "Effect presets", "effects.preset", "map", EFFECT_PRESET_GROUPS, True),
-    "effect_pool": ("Effects", "Effect pools", "effects.pool", "map", EFFECT_POOL_GROUPS, True),
-}
-
+# Key/value maps (plain data here, so schema checks need no tomlkit; entry_ops edits them).
 # id: (page, title, TOML path, value kind: "string" | "array" | "table" | "nested" = application -> shortcut -> chord)
 MAP_EDITORS = {
     "environment": ("Environment", "Environment variables", "environment", "string"),
@@ -673,9 +467,3 @@ MAP_EXAMPLES = {
         ("wobbly", "{ damping = 0.35, stiffness = 400 }", "Springy wobble; best for small movements."),
     ],
 }
-
-
-def schema_prefix(editor_id):
-    """Schema path prefix of an entry editor's fields, e.g. 'window_rule[]' or 'output.<name>'."""
-    _, _, path, mode, _, _ = ENTRY_EDITORS[editor_id]
-    return path + (".<name>" if mode == "map" else "[]")

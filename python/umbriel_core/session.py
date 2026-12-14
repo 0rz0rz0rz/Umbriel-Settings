@@ -329,7 +329,11 @@ class ConfigSession:
         because they changed are warnings)."""
         removals = self._cursor_removals(changes)
         protected = cursor_download.protected_themes(self._cursor_theme(tomllib.loads(new))) if removals else ()
+        rollback = self._pending_try_cursor_theme() if removals else ""
         for theme in removals:
+            if theme == rollback:  # like sweep_shaders: the next save after the Try removes it
+                warnings.append(f"{theme}: kept, the running Try can still go back to a config using it.")
+                continue
             try:
                 kept = cursor_download.remove(theme, self.data_dir, protected)
             except (OSError, ValueError) as error:
@@ -337,6 +341,17 @@ class ConfigSession:
                 continue
             if kept:
                 warnings.append(f"{theme}: {len(kept)} file(s) changed since they were installed were kept.")
+
+    def _pending_try_cursor_theme(self):
+        """The cursor theme of the config a pending Try goes back to ("" without one or when it can't be read)."""
+        backup = pending_backup(self.config_dir)
+        if not backup:
+            return ""
+        try:
+            with open(backup, "rb") as handle:
+                return self._cursor_theme(tomllib.load(handle))
+        except (OSError, ValueError):
+            return ""
 
     def _cursor_sync(self, data):
         """(theme, size) GTK/Qt apps should use after a save of `data`, or None (no theme set, sync off, or

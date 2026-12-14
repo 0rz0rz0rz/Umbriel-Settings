@@ -19,7 +19,7 @@ from .tomlops import RESERVED_ENV
 from .values import to_ui
 
 # What this version of Umbriel Settings is made for (READMEs list both; tests/test_core.py checks them).
-UMBRIEL_VERSION = "0.1.0"  # fields synced against this Umbriel (sync-umbriel-schema)
+UMBRIEL_VERSION = "1.1.0"  # fields synced against this Umbriel (sync-umbriel-schema)
 NOCTALIA_VERSION = "5.4.0"  # oldest Noctalia the plugin runs on; follows plugin_api in plugin.toml
 
 PAGE_KINDS = {
@@ -45,7 +45,7 @@ PAGE_GLYPHS = {
 
 # fields that name an output: the UI offers the config's outputs and the connected ones (`names_from`)
 OUTPUT_FIELDS = {"general.xwayland_primary_output", "input.tablet.map_to_output", "input.touch.map_to_output",
-                 "window_rule[].default_output", "workspace[].output"}
+                 "window_rule[].default_output", "workspace[].output", "workspace[].home_output"}
 
 # fields that name something the config defines elsewhere: schema path → `names_from` kind (store.namedChoices)
 NAMED_FIELDS = {
@@ -60,6 +60,7 @@ NAMED_LISTS = {"effects.pool.<name>.choose": "preset"}
 # Short lists become a select, long ones a text box with a Choose… list; typing stays possible.
 SOURCE_FIELDS = {
     "appearance.title_bar.font": "fonts",
+    "window_rule[].title_bar_font": "fonts",
     "appearance.tab_bar.font": "fonts",
     "input.device[].name": "input-devices",
     "input.keyboard.model": "keyboard-models",
@@ -76,6 +77,7 @@ EFFECT_KIND_PATHS = {
     "effects.border": "border", "effects.window": "window", "effects.screen": "screen",
     "effects.screen_cast": "screen", "effects.cursor": "cursor",
     "window_rule[].border_effect": "border", "window_rule[].window_effect": "window",
+    "window_rule[].backdrop_effect": "backdrop",
     "output.<name>.screen_effect": "screen", "output.<name>.screen_cast_effect": "screen",
     "effects.preset.<name>.overlay": "window",
 }
@@ -177,8 +179,8 @@ def describe_field(field, category, group, schema_options, schema_path, cursor_t
     elif schema_path in NAMED_FIELDS and kind == "str":
         info["kind"], info["names_from"] = "combo", NAMED_FIELDS[schema_path]
         info["choices"] = [""] if default == "" else []
-    elif kind == "namenum":  # a number or a name: choices 1…10 plus the config's workspace names
-        info["kind"], info["names_from"] = "combo", "workspace"
+    elif kind == "namenum":  # a position or a name: choices 1…10 plus the config's workspace names ("4" quoted)
+        info["kind"], info["names_from"] = "combo", "workspace:quoted"
         info["choices"] = [str(number) for number in range(1, 11)]
     elif schema_path in OUTPUT_FIELDS and kind == "str":
         # "" (none) is a choice only where it is the default; rule fields without a key show "Not set"
