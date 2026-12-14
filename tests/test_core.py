@@ -82,6 +82,28 @@ class CoreIsolationTests(unittest.TestCase):
         self.assertLessEqual(wanted, locked, "Run tools/update_appimage_pins.py.")
         self.assertNotRegex(text, r"(?m)^\S+==\S+$", "every locked package has hashes")
 
+    def test_appimage_bundles_every_module_the_helper_imports(self):
+        """The build's own lines stage the shared UI; the app must import the helper from that copy alone."""
+        with open(os.path.join(ROOT, "appimage", "build-appimage.sh"), encoding="utf-8") as handle:
+            script = handle.read()
+        staging = re.search(r"^plugin=.*?(?=^find )", script, re.M | re.S)
+        self.assertIsNotNone(staging, "the ui_shared staging lines of build-appimage.sh")
+        with tempfile.TemporaryDirectory() as work:
+            subprocess.run(["bash", "-c", "set -euo pipefail\n" + staging.group(0)], check=True,
+                           env={**os.environ, "root": ROOT, "work": work})
+            shared = os.path.join(work, "extra", "umbriel_settings", "ui_shared")
+            plugin = os.path.join(ROOT, "noctalia-plugin", "umbriel-settings")
+            missing = [name for name in sorted(os.listdir(plugin))
+                       if name.endswith(".py") and not os.path.isfile(os.path.join(shared, name))]
+            self.assertEqual(missing, [], "build-appimage.sh must copy these next to umbriel_settings.py")
+            loader = ("import importlib.util, sys\n"  # like host/api.py NoctaliaApi._helper, in a clean process
+                      f"sys.path.insert(0, {PYTHON_DIR!r})\n"
+                      "spec = importlib.util.spec_from_file_location('helper', sys.argv[1])\n"
+                      "spec.loader.exec_module(importlib.util.module_from_spec(spec))\n")
+            done = subprocess.run([sys.executable, "-I", "-c", loader, os.path.join(shared, "umbriel_settings.py")],
+                                  cwd=work, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr[-600:])
+
 
 class CoreEntryTests(unittest.TestCase):
     def test_entry_names_prefer_custom_then_name_then_match(self):
