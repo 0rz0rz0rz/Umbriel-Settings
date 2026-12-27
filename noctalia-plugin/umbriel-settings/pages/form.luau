@@ -2,7 +2,9 @@
 -- Settings pages: groups as an accordion (one open at a time keeps renders small), rows from ui/fields.
 local kit = require("../ui/kit.luau")
 local fields = require("../ui/fields.luau")
+local included = require("../ui/included.luau")
 local titlebar = require("../lib/titlebar.luau")
+local part = require("../lib/part.luau")
 
 local M = {}
 
@@ -31,6 +33,8 @@ local function pageFieldSpec(ctx, fid)
   local field = store.meta.fields[fid]
   local value, set = store.value(fid)
   local changed = store.isChanged(fid)
+  local includes = store.state and store.state.includes
+  local below = includes and includes.fields[fid]  -- an included file sets it too
   local follows = field.opacity and field.kind == "color"  -- title-bar backgrounds can follow Noctalia
   return {
     key = fields.rowKey(fid), field = field, value = value, set = set, changed = changed,
@@ -42,6 +46,7 @@ local function pageFieldSpec(ctx, fid)
       if follows then titlebar.setFixed(ctx, fid, nil) else store.unsetField(fid) end
     end or nil,
     onRevert = changed and function() store.revertField(fid) end or nil,
+    included = store.inherited(fid), fallback = below and included.fileName(ctx, below.file) or nil,
     diagnostic = ctx.diagnostics and ctx.diagnostics[fid] or nil,
     kdeColors = kdeSources(ctx, field.path, follows),
     follow = follows and titlebar.following(ctx, fid) or nil,
@@ -49,7 +54,7 @@ local function pageFieldSpec(ctx, fid)
   }
 end
 
--- groups: { { title, help, fields = { ids } } }; spec(fid) builds the row spec; counts(fids) -> changed, customized
+-- groups: { { title, help, fields = { ids } } }; spec(fid) builds the row spec; counts(fids) -> changed, customized, included
 function M.groups(ctx, pageKey, groups, spec, counts)
   local view = ctx.view
   if view.expanded[pageKey] == nil then
@@ -59,14 +64,16 @@ function M.groups(ctx, pageKey, groups, spec, counts)
   local onlyCustomized = view.onlyCustomized
   local content = {}
   for _, group in ipairs(groups) do
-    local changed, customized = counts(group.fields)
+    local changed, customized, fromFiles = counts(group.fields)
+    fromFiles = fromFiles or 0
     local isOpen = open == group.title
     local badges = {}
     if changed > 0 then table.insert(badges, kit.badge(changed .. " unsaved", "primary", "gc-" .. group.title)) end
     if customized > 0 then
       table.insert(badges, kit.badge(customized .. " customized", "secondary", "go-" .. group.title))
     end
-    if not onlyCustomized or customized > 0 or changed > 0 then
+    if fromFiles > 0 then table.insert(badges, kit.badge(fromFiles .. " included", "secondary", "gi-" .. group.title)) end
+    if not onlyCustomized or customized > 0 or changed > 0 or fromFiles > 0 then
       if group.restart then
         table.insert(badges, 1, ui.row({ key = "gr-" .. group.title, tooltip = "Takes effect after restarting Umbriel" },
           { ui.glyph({ name = "refresh-alert", size = kit.GLYPH.small, color = "tertiary" }) }))
@@ -86,7 +93,8 @@ function M.groups(ctx, pageKey, groups, spec, counts)
       local shown = 0
       for _, fid in ipairs(group.fields) do
         local row = spec(fid)
-        if not onlyCustomized or row.changed or (row.set and ctx.store.differs(row.field, row.value)) then
+        if not onlyCustomized or row.changed or (row.set and ctx.store.differs(row.field, row.value))
+            or (row.included and ctx.store.differs(row.field, row.included.value)) then
           if shown > 0 then
             table.insert(rows, ui.separator({ key = "sep-" .. fid, thickness = 1, opacity = 0.5 }))
           end
@@ -139,18 +147,23 @@ function M.render(ctx, route)
   end
   local header = { kit.header(ctx, route.page, page.help, { onlyCustomizedToggle(ctx) }) }
   if not store.state then return { header = header, content = { kit.loading("Loading config…") } } end
+  local groups = part.groups(ctx, page.groups)
+  if part.current(ctx) and #groups == 1 and not route.opened then  -- nothing to choose from
+    ctx.view.expanded[route.page] = groups[1].title
+    route.opened = true
+  end
   local filterKey = "page-filter-" .. route.page
   local filter = kit.filterText(ctx, filterKey)
   local content = { kit.filterBox(ctx, filterKey, { placeholder = "Filter settings on this page" }) }
   if filter == "" then
-    for _, row in ipairs(M.groups(ctx, route.page, page.groups, function(fid) return pageFieldSpec(ctx, fid) end,
+    for _, row in ipairs(M.groups(ctx, route.page, groups, function(fid) return pageFieldSpec(ctx, fid) end,
                                   store.groupCounts)) do
       table.insert(content, row)
     end
   else
     -- Matching rows of every group, flat and capped (rows are the costly part of a render).
     local shown = 0
-    for _, group in ipairs(page.groups) do
+    for _, group in ipairs(groups) do
       for _, fid in ipairs(group.fields) do
         local field = store.meta.fields[fid]
         local text = string.lower(field.label .. " " .. field.path .. " " .. group.title)
@@ -163,6 +176,13 @@ function M.render(ctx, route)
     end
     if shown == 0 then table.insert(content, kit.empty("No settings on this page match.", "filter")) end
     if shown == 30 then table.insert(content, kit.muted("Showing 30 settings; type more to narrow it down.")) end
+  end
+  if part.current(ctx) then
+    table.insert(content, ui.row({ key = "part-note", gap = 8, align = "center" }, {
+      kit.muted("Only the settings in this included file are shown.", { flexGrow = 1 }),
+      ui.button({ key = "part-all", text = "Show all settings", glyph = "eye", controlSize = "sm", variant = "ghost",
+                  tooltip = "To add other settings to this file", onClick = function() part.showAll(ctx, true) end }),
+    }))
   end
   return { header = header, content = content }
 end

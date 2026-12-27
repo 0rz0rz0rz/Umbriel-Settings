@@ -25,21 +25,22 @@ local function score(query, label)
 end
 
 -- Returns { { kind = "field"|"page"|"entry"|"keybind", ... , score } } best first, and whether it was cut.
-function M.run(store, query)
+-- `keep(kind, id)` (optional) says which pages and fields may be found.
+function M.run(store, query, keep)
   local terms = words(query)
   if #terms == 0 then return {}, false end
   local results = {}
   local meta = store.meta
   for name, page in pairs(meta.pages) do
     local text = string.lower(name .. " " .. (page.help or ""))
-    if matches(text, terms) then
+    if matches(text, terms) and (not keep or keep("page", name)) then
       table.insert(results, { kind = "page", page = name, score = score(query, name) + 1000 })
     end
   end
   for _, item in ipairs(store.searchIndex or {}) do
     local fid, text = item[1], item[2]
     local field = meta.fields[fid]  -- an index from another meta may name fields this one lacks
-    if field and matches(text, terms) then
+    if field and matches(text, terms) and (not keep or keep("field", fid)) then
       table.insert(results, { kind = "field", id = fid, score = score(query, field.label) })
     end
   end

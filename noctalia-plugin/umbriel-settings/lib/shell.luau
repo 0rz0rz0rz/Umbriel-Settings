@@ -55,6 +55,15 @@ function M.create(layout, options)
     end
   end
 
+  -- The app also watches the include files, one path per line (community shaders only change through this app).
+  local function publishIncludes()
+    local paths = {}
+    for _, file in ipairs(store.state and store.state.includes and store.state.includes.files or {}) do
+      if not file.managed then table.insert(paths, file.path) end
+    end
+    noctalia.state.set("umbriel.includes", table.concat(paths, "\n"))
+  end
+
   -- What the bar widget (Noctalia) and the window title and close prompt (app) show; also set by answers that
   -- arrive while the panel is closed, since only rendering publishes it otherwise.
   function ctx.publishPending()
@@ -205,6 +214,7 @@ function M.create(layout, options)
     panel.render(layout(ctx, { page = page, route = current }))
     ctx.publishPending()
     noctalia.state.set("umbriel.config", store.state and store.state.path or "")
+    if options.isApp then publishIncludes() end
   end
 
   -- Reverts the newest edit; inputs are rebuilt because they only take their text when created.
@@ -367,14 +377,18 @@ function M.create(layout, options)
     end, { always = remembers })
   end
 
-  function ctx.switchConfig()
-    local path = noctalia.string.trim(view.pathDraft or "")
+  function ctx.switchConfig() ctx.openConfig(noctalia.string.trim(view.pathDraft or "")) end
+
+  -- `from` = { parent = { path, child, up } or nil }: moving between a config and its include files (`up`: the parent's
+  -- own), which ui/included.luau offers; the config remembered for the next start stays the same then.
+  function ctx.openConfig(path, from)
     if loading.config or path == "" or (store.state and path == store.state.path) then return end
     if store.hasConfigChanges() then
       ctx.flash("Save or discard your changes before opening another config.", "warning")
       return
     end
-    ctx.reload(path)
+    view.includeParent = from and from.parent or nil
+    ctx.reload(path, from == nil)
   end
 
   function ctx.loadDesktop(force)

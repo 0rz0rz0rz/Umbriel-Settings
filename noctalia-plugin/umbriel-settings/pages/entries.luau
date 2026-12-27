@@ -3,6 +3,7 @@
 -- field groups, and the open window/layer picker.
 local kit = require("../ui/kit.luau")
 local form = require("./form.luau")
+local included = require("../ui/included.luau")
 local outputs = require("./outputs.luau")
 local shaders = require("./shaders.luau")
 
@@ -68,8 +69,12 @@ local function editorList(ctx, eid, filter, multiple)
         onClick = function() ctx.go({ name = "entry", editor = eid, index = index }) end }))
     end
   end
+  local fromFiles = included.entries(ctx, eid, function(title, item)
+    return filter == "" or matches(title, item, filter)
+  end)
   if shown == 0 then
-    table.insert(rows, kit.muted(#items == 0 and ("No " .. string.lower(editor.title) .. " yet.") or "No matches."))
+    table.insert(rows, kit.muted(#items > 0 and "No matches."
+      or ("No " .. string.lower(editor.title) .. (#fromFiles > 0 and " in this config itself." or " yet."))))
   end
   if editor.mode == "aot" then
     table.insert(rows, ui.row({ key = "add-" .. eid, gap = 6 }, {
@@ -88,6 +93,7 @@ local function editorList(ctx, eid, filter, multiple)
       ctx.go({ name = "entry", editor = eid, index = #store.entryItems(eid) })
     end))
   end
+  for _, row in ipairs(fromFiles) do table.insert(rows, row) end
   return rows
 end
 

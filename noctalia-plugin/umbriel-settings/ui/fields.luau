@@ -6,6 +6,7 @@ local ctrl = require("./controls.luau")
 local cursor = require("./cursor.luau")
 local curvepick = require("./curvepick.luau")
 local sourcepick = require("./sourcepick.luau")
+local included = require("./included.luau")
 
 local M = {}
 
@@ -282,7 +283,8 @@ local function helpDetails(field, key)
   return ui.column({ key = key .. ":helpdetails", gap = 4, paddingV = 4 }, lines)
 end
 
--- spec: key, field, value, set, changed, onSet(v), onUnset() or nil, onRevert() or nil, diagnostic, kdeColors
+-- spec: key, field, value, set, changed, onSet(v), onUnset() or nil, onRevert() or nil, diagnostic, kdeColors,
+-- included (store.inherited: an include file's value, shown read-only while the key isn't set here)
 function M.row(ctx, spec)
   local field, view, key = spec.field, ctx.view, spec.key
   local effective = spec.value
@@ -291,7 +293,10 @@ function M.row(ctx, spec)
   if follow and follow.color then effective = follow.color end
   local kind = field.kind
   local controls, below = {}, nil
-  if kind == "bool" and spec.onUnset and not hasDefault(field) then
+  local inherited = not spec.set and not follow and spec.included or nil
+  if inherited then
+    controls = included.fieldControls(ctx, spec, inherited)
+  elseif kind == "bool" and spec.onUnset and not hasDefault(field) then
     controls = triControl(ctx, spec)
   elseif kind == "bool" then
     controls = { ui.toggle({ key = key .. ":toggle", checked = effective == true,
@@ -378,7 +383,8 @@ function M.row(ctx, spec)
   elseif defaultText then
     status = "Default " .. defaultText
   end
-  if field.hint and not follow then status = status and (field.hint .. " · " .. status) or field.hint end
+  if inherited then status = included.status(ctx, inherited) .. (status and (" · " .. status) or "") end
+  if field.hint and not follow and not inherited then status = status and (field.hint .. " · " .. status) or field.hint end
 
   local actions = {}
   if spec.onRevert then
@@ -397,6 +403,7 @@ function M.row(ctx, spec)
   }
   -- centered on the whole row like the control, not on the label's line
   if spec.changed then table.insert(main, kit.badge("unsaved", "primary", key .. ":b1")) end
+  if inherited then table.insert(main, kit.badge("Included", "secondary", key .. ":from")) end
   if follow then
     table.insert(main, ui.button({ key = key .. ":unfollow", text = "Stop following", variant = "ghost",
       controlSize = "sm", tooltip = "Stop following Noctalia",
@@ -409,7 +416,8 @@ function M.row(ctx, spec)
       pending = pending ~= nil and pending.key == key and pending.serial == ctx.store.serial
       table.insert(main, ui.button({ key = key .. ":reset", text = pending and "Confirm Reset" or "Reset",
         variant = pending and "destructive" or "ghost", controlSize = "sm",
-        tooltip = "Remove the key and use Umbriel's default", onClick = function()
+        tooltip = spec.fallback and ("Remove the key here and use the value from " .. spec.fallback)
+          or "Remove the key and use Umbriel's default", onClick = function()
           if not pending then
             view.confirmReset = { key = key, serial = ctx.store.serial }
             ctx.render()
@@ -423,21 +431,21 @@ function M.row(ctx, spec)
   -- Keyed: the badges and Reset before them come and go with edits, and an unkeyed row that moves is rebuilt,
   -- which would replace the input being typed in.
   table.insert(main, ui.row({ key = key .. ":controls", width = ctrl.EDITOR_WIDTH, gap = 6, align = "center",
-                              opacity = spec.set and 1 or 0.75 }, controls))
+                              opacity = (spec.set or inherited) and 1 or 0.75 }, controls))
   table.insert(main, ui.row({ key = key .. ":actions", width = ctrl.ACTIONS_WIDTH, gap = 0, justify = "end",
                               align = "center" }, actions))
   local children = { ui.row({ key = key .. ":main", gap = 12, align = "center" }, main) }
   if below then
     table.insert(children, ui.column({ key = key .. ":list", gap = 4, paddingH = 8 }, below))
   end
-  if kind == "color" and field.opacity then
+  if kind == "color" and field.opacity and not inherited then
     local row = ctrl.opacityRow(ctx, spec, effective)
     if row then table.insert(children, row) end
   end
-  if view.openCursor == key and field.picker == "cursor" then
+  if view.openCursor == key and field.picker == "cursor" and not inherited then
     table.insert(children, cursor.dropdown(ctx, spec, effective))
   end
-  if field.names_from == "curve" then
+  if field.names_from == "curve" and not inherited then
     local input = curvepick.customInput(ctx, spec, effective)
     if input then  -- under the curve button, in the editor column
       table.insert(children, ui.row({ key = key .. ":customrow", gap = 12, justify = "end" }, {
@@ -446,10 +454,10 @@ function M.row(ctx, spec)
       }))
     end
   end
-  if view.openCurve == key and field.names_from == "curve" then
+  if view.openCurve == key and field.names_from == "curve" and not inherited then
     table.insert(children, curvepick.dropdown(ctx, spec, effective))
   end
-  if view.openColor == key and kind == "color" then
+  if view.openColor == key and kind == "color" and not inherited then
     table.insert(children, ui.row({ key = key .. ":picker", justify = "end" }, {
       ui.colorPicker({ key = key .. ":cp", value = type(effective) == "string" and effective or ctrl.NO_COLOR,
                        alpha = true, inputs = "hex", width = 300, swatches = ctx.swatches(),

@@ -57,6 +57,19 @@ to until it ends. Saving waits until the Try is answered. The tiles follow monit
 
 ![The Outputs page: three displays drawn to scale, the default one starred](screenshot-outputs.png)
 
+### Included files
+
+A config split up with `[include]` shows the settings of its included files too, merged like Umbriel does: later
+files win, rule lists add up, and the open config wins over all of them. Home lists the files (and those that are
+missing or can't be read). Each page shows what they set, marked with the file it comes from and read-only:
+settings with an **Included** badge, and rules, outputs, curves, variables and shortcuts in a list per file.
+**Set here** copies a setting's value into the open config, where it wins; **Reset** there brings the included
+value back. **Edit file** opens the included file in your editor; **Open here** (Home) opens just that file, with
+only the pages and settings it has (a `keybinds.toml` shows only Keybinds) and a button back to the config that
+includes it. **Show all pages** / **Show all settings**, or the switch on Home, bring the rest back to add
+something new to the file. A save checks an included file on its own, so Umbriel
+refuses one that uses names another file defines (such as an effect preset): edit that one in your editor.
+
 ### Curve settings
 
 Open a grid with a small graph per curve.
@@ -206,7 +219,7 @@ the icon and cursor theme settings (`gsettings get`, GTK 2/3/4, qt5ct/qt6ct, `kd
 `~/.icons/default/index.theme`), the icon themes in `~/.icons`, `$XDG_DATA_HOME/icons`, `$XDG_DATA_DIRS/icons`,
 `noctalia-config.toml` and the palette file (title bars that follow Noctalia), XKB's
 `rules/evdev.lst` (keyboard layouts and models; `$XKB_CONFIG_ROOT` or `/usr/share/X11/xkb`) and the files your
-config includes (`[include]`, for the effect presets, pools and curves they define), and the cursor themes in
+config includes (`[include]`, shown read-only), and the cursor themes in
 the cursor search path (`$XCURSOR_PATH`, else `~/.icons`, `$XDG_DATA_HOME/icons`, `$XDG_DATA_DIRS/icons`,
 `/usr/share/pixmaps`) for their previews; for the dropdowns `/proc/bus/input/devices` (input device names),
 `/dev/dri/by-path` and `/sys/class/drm` (GPU paths), the ICC folders (`/usr/share/color/icc`, `~/.local/share/icc`…) and the

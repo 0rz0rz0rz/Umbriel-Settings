@@ -17,6 +17,7 @@ files and processes.
 - **Every Umbriel setting** on its own page, plus window, layer, workspace and security rules, outputs,
   scratchpads, input devices and environment variables. Rows show the default, a help panel with the config key,
   undo, **Override** and **Reset**.
+- **Split configs**: settings from `[include]` files are shown read-only with the file they come from.
 - **Search** (Ctrl+F) over names, help text, config keys, rule names and shortcuts; **Undo/Redo**.
 - **Outputs**: drag displays on a to-scale map, set mode and default display, and **Try** changes with an
   automatic rollback.

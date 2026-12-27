@@ -23,5 +23,6 @@ Rules:
 
 - Edit `python/umbriel_core/`, then `tools/sync_plugin_core.py`; never the vendored copy. Desktop commands work without tomlkit.
 - A dropdown for a setting: meta (`meta.py`) `NAMED_FIELDS`/`NAMED_LISTS` (names the config defines → `names_from`), `SOURCE_FIELDS`/`SOURCE_LISTS` (system lists → `choices_from`), `PATTERN_FIELDS` (text box + Choose…, `picker = "pattern"`), `EFFECT_KIND_PATHS` (`names_from = "effect:<kind>"`), `ACTION_FIELDS`, `WORKSPACE_FIELDS`, `FILE_FIELDS`; a new source = a reader in `sources.py` (+ `SOURCES`, `sourcepick.TITLES`, a case in `tests/test_core_shortcuts.py`).
+- Include files: `included.py` `read_includes` merges them exactly like Umbriel's `src/config/config_merge.cpp` (compare after Umbriel updates) and keeps each value's file; `include_view.py` `snapshot` is the `includes` part of `read()`. Display only: `apply`/`save` never see or write them.
 - A new helper command: `COMMANDS` (+ `WRITE_COMMANDS` if it writes), `host/api.py` lanes if it waits, a reply or hold in `noctalia-plugin/tests/harness.lua` for UI tests, a case in `test_umbriel_settings.py` (fake `umbriel` in `support.py`).
 - `legacy.migrate_data_dir` adopts rolling `.bak` files of releases up to 0.1.0-004; `paths.LEGACY_DIR_NAME` and the title-bar `OLD_*` paths cover 0.1.0-001…005.

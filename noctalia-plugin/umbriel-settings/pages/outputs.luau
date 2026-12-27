@@ -5,6 +5,7 @@
 local kit = require("../ui/kit.luau")
 local arrange = require("../lib/arrange.luau")
 local displays = require("../lib/displays.luau")
+local included = require("../ui/included.luau")
 local trymode = require("./trymode.luau")
 
 local M = {}
@@ -308,7 +309,8 @@ local function offRows(ctx, list)
   return rows
 end
 
--- Output entries for outputs that aren't connected (all of them while Umbriel can't be asked): still editable.
+-- Output entries for outputs that aren't connected (all of them while Umbriel can't be asked): still editable;
+-- then the entries of included files, read-only.
 local function others(ctx, list)
   local rows = {}
   for index, item in ipairs(ctx.store.entryItems("output")) do
@@ -323,6 +325,7 @@ local function others(ctx, list)
     end
   end
   if #rows > 0 then table.insert(rows, 1, kit.section("Not connected")) end
+  for _, row in ipairs(included.entries(ctx, "output")) do table.insert(rows, row) end
   return rows
 end
 

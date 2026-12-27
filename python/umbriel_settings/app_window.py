@@ -114,6 +114,7 @@ class AppWindow(QMainWindow):
         self.pending = 0
         self.trying = False  # a display Try waits for Keep or Go back (Lua state umbriel.trying)
         self.config_path = ""
+        self.include_files = []  # the files the config includes: shown too, so watched too
         self.closing_confirmed = False
         self.data_dir = app_data_dir()
         saved = load_window_state(self.data_dir)
@@ -231,17 +232,28 @@ class AppWindow(QMainWindow):
         elif key == "umbriel.trying":
             self.trying = bool(int(value or 0))
         elif key == "umbriel.config" and value != self.config_path:
-            if self.config_path:
-                # never a folder the desktop files (user-dirs.dirs, mimeapps.list) still need
-                desktop_dirs = {os.path.dirname(path) for path in self.desktop_files}
-                self.watcher.removePaths([path for path in (self.config_path, os.path.dirname(self.config_path))
-                                          if path not in desktop_dirs])
+            self.unwatch([self.config_path])
             self.config_path = value or ""
             if self.config_path:
                 # The folder too: a file watch ends when an editor replaces the file, and can't start before
                 # the file exists.
                 self.watcher.addPaths([self.config_path, os.path.dirname(self.config_path)])
                 self.setWindowFilePath(self.config_path)
+        elif key == "umbriel.includes":
+            files = [path for path in str(value or "").split("\n") if path]
+            if files != self.include_files:
+                old, self.include_files = self.include_files, files
+                self.unwatch([path for path in old if path not in files])
+                watch_with_parents(self.watcher, files)
+
+    def unwatch(self, files):
+        """Stop watching `files` and their folders, except what the config, its includes or the desktop files
+        (user-dirs.dirs, mimeapps.list) still need."""
+        kept = {path for path in (self.config_path, *self.include_files, *self.desktop_files) if path not in files}
+        kept |= {os.path.dirname(path) for path in kept}
+        stale = {path for file in files if file for path in (file, os.path.dirname(file))} - kept
+        if stale:
+            self.watcher.removePaths(sorted(stale))
 
     def watch_desktop_files(self):
         """Watch the desktop files that exist and are not watched yet; returns True when one was added."""
@@ -255,6 +267,8 @@ class AppWindow(QMainWindow):
         if self.config_path and self.config_path not in self.watcher.files() and os.path.exists(self.config_path):
             self.watcher.addPath(self.config_path)
             self.watch_timer.start()
+        if any(path in self.include_files for path in watch_with_parents(self.watcher, self.include_files)):
+            self.watch_timer.start()
         if self.watch_desktop_files():  # replaced atomically (xdg-mime, xdg-user-dirs-update) or created
             self.desktop_timer.start()
 
@@ -266,6 +280,7 @@ class AppWindow(QMainWindow):
         # editors replace the file, which drops the watch; re-add it before reloading
         if self.config_path and os.path.exists(self.config_path) and self.config_path not in self.watcher.files():
             self.watcher.addPath(self.config_path)
+        watch_with_parents(self.watcher, self.include_files)
         self.host.call("onExternalChange")
 
     def resizeEvent(self, event):

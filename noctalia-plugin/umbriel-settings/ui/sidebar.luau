@@ -2,6 +2,7 @@
 -- The standalone app's left navigation: search, Home, and the pages grouped like the plugin's home cards.
 local kit = require("./kit.luau")
 local home = require("../pages/home.luau")
+local part = require("../lib/part.luau")
 
 local M = {}
 
@@ -49,7 +50,7 @@ function M.render(ctx)
     end),
   }
   if store.meta then
-    for i, section in ipairs(store.meta.nav) do
+    for i, section in ipairs(part.nav(ctx)) do
       -- the navsec- column is hidden in the narrow icon-only sidebar (style.css)
       table.insert(items, ui.column({ key = "navsec-" .. section.title, gap = 2, paddingH = 10, paddingV = 2 },
                                     kit.groupHeading(section.title, "navh-" .. section.title, i == 1)))
@@ -63,6 +64,10 @@ function M.render(ctx)
           end))
         end
       end
+    end
+    if part.current(ctx) then
+      table.insert(items, ui.separator({ key = "nav-all-sep", thickness = 1, spacing = 4, opacity = 0.6 }))
+      table.insert(items, navItem("nav-all", "eye", "Show all pages", false, nil, function() part.showAll(ctx, true) end))
     end
   end
   local tools = { ui.separator({ key = "sidebar-sep", thickness = 1, spacing = 4, opacity = 0.6 }) }

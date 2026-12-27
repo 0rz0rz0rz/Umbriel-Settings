@@ -76,6 +76,12 @@ class AppRenderTests(unittest.TestCase):
         QTimer.singleShot(ms, loop.quit)
         loop.exec()
 
+    def wait_for(self, condition, timeout=30.0):
+        deadline = time.monotonic() + timeout
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "timed out")
+            self.pause(50)
+
     def click(self, text, timeout=30.0):
         """Click the element showing exactly `text`, waiting for it: substrings (help text) don't count."""
         deadline = time.monotonic() + timeout
@@ -384,6 +390,28 @@ class AppRenderTests(unittest.TestCase):
         deadline = time.monotonic() + 5
         while str(config) not in self.win.watcher.files() and time.monotonic() < deadline:
             self.pause(50)
+        self.assertIn(str(config), self.win.watcher.files())
+
+    def test_include_files_are_watched(self):
+        self.wait_for(lambda: self.win.config_path)
+        config = Path(self.win.config_path)
+        extra = config.parent / "parts" / "extra.toml"
+        extra.parent.mkdir()
+        extra.write_text('[environment]\nFIRST_VAR = "1"\n')
+        config.write_text('include.files = ["parts/extra.toml"]\n' + CONFIG)
+        self.wait_for_text("parts/extra.toml")
+        self.assertIn(str(extra), self.win.watcher.files())
+        # replaced like editors do, which ends the file's watch
+        replacement = extra.with_suffix(".new")
+        replacement.write_text('[environment]\nSECOND_VAR = "2"\n')
+        os.replace(replacement, extra)
+        self.click("Environment")
+        self.wait_for_text("SECOND_VAR")
+        self.assertIn(str(extra), self.win.watcher.files())
+        # no longer included: its watches end, the config's stay
+        config.write_text(CONFIG)
+        self.wait_for(lambda: str(extra) not in self.win.watcher.files())
+        self.assertNotIn(str(extra.parent), self.win.watcher.directories())
         self.assertIn(str(config), self.win.watcher.files())
 
     def test_closing_during_a_display_try_asks_first(self):

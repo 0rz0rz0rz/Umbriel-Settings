@@ -59,6 +59,7 @@ noctalia msg panel-toggle 0rz0rz0rz/umbriel-settings:main
 
 - **Home**: search, a card per page with customized/unsaved counts, and a list of every customized setting.
 - **Setting rows**: default value, ⓘ help with the config key, undo, **Override** badge and two-click **Reset**.
+- **Split configs**: settings from `[include]` files are shown read-only with the file they come from.
 - **Rules, devices and effects** as lists; **Pick from open windows/layers** fills a rule's match.
 - **Outputs**: drag displays on a to-scale map, pick mode and default display, **Try** with an automatic rollback.
 - **Animation curves**: graphs that play next to Umbriel's easeout; curve settings pick from a grid.

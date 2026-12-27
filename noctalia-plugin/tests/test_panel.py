@@ -82,6 +82,30 @@ class PanelHarnessTests(ConfigTestCase):
             with self.subTest(script=script):
                 self.run_lua(script, fixtures, marker)
 
+    def test_settings_from_include_files(self):
+        folder = self.config.parent / "config"
+        folder.mkdir()
+        (folder / "binds.toml").write_text('[keybinds]\n"Mod+Return" = "spawn kitty"\n"Mod+Q" = "window-close"\n')
+        (folder / "look.toml").write_text('''\
+[input.cursor]
+size = 40
+[environment]
+INCLUDED_VAR = "yes"
+[[window_rule]]
+match.app_id = "mpv"
+opacity = 0.9
+''')
+        fixtures = self.fixtures('''\
+[include]
+files = ["config/binds.toml", "config/look.toml", "config/gone.toml"]
+optional.files = ["config/later.toml"]
+[keybinds]
+"mod+q" = "window-close"
+''', saved=False)
+        for layout in ("panel", "app"):
+            with self.subTest(layout=layout):
+                self.run_lua("included_test.lua", fixtures, "included ok", layout)
+
     def test_callbacks_stay_within_cpu_budget_on_a_large_config(self):
         lines = [f'BUDGET_VAR_{i} = "value {i}"' for i in range(100)]
         text = CONFIG.replace('[environment]\n', '[environment]\n' + "\n".join(lines) + "\n")
@@ -94,7 +118,9 @@ class PanelHarnessTests(ConfigTestCase):
         text += "\n[animation.beziers]\n" + "".join(f"budget_b{i} = [0.3, 1.4, 0.6, 1.0]\n" for i in range(60))
         text += "\n[animation.springs]\n" + "".join(
             f"budget_s{i} = {{ damping = 0.4, stiffness = {100 + i * 10} }}\n" for i in range(60))
-        fixtures = self.fixtures(text, saved=False)
+        # and as much again from an include file
+        (self.config.parent / "more.toml").write_text(text)
+        fixtures = self.fixtures('include.files = ["more.toml"]\n' + text, saved=False)
         for layout in ("panel", "app"):  # the app also redraws its sidebar with every callback
             with self.subTest(layout=layout):
                 # CPU time on a shared runner is noisy: a real regression is slow in every run, noise is not

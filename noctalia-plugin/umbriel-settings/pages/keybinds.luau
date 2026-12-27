@@ -1,6 +1,7 @@
 --!nonstrict
 -- Keybinds: grouped list and a detail page with a shortcut builder (the action picker: keybind_actions.luau).
 local kit = require("../ui/kit.luau")
+local included = require("../ui/included.luau")
 local order = require("./keybind_order.luau")
 local actions = require("./keybind_actions.luau")
 
@@ -154,6 +155,9 @@ local function listPage(ctx)
     table.insert(content, kit.notice("Kept as written (not editable here): " .. table.concat(others, ", "), "info",
       nil, "kb-others"))
   end
+  local fromFiles = included.keybinds(ctx, filter, normalizeKey, keyUses,
+    function(action) return (actions.describe(store.meta, action)) end)
+  for _, row in ipairs(fromFiles) do table.insert(content, row) end
   -- group management
   table.insert(content, kit.section("Groups"))
   for index, group in ipairs(store.keybinds.groups) do

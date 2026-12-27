@@ -35,6 +35,19 @@ In the app, Home shows the config file, the settings that differ from Umbriel's 
 backups; the sidebar keeps **Customized**, **Backups** and **About** at hand and shrinks to icons in a
 narrow window (widen it again to use the search box).
 
+### Included files
+
+A config split up with `[include]` shows the settings of its included files too, merged like Umbriel does: later
+files win, rule lists add up, and the open config wins over all of them. Home lists the files (and those that are
+missing or can't be read). Each page shows what they set, marked with the file it comes from and read-only:
+settings with an **Included** badge, and rules, outputs, curves, variables and shortcuts in a list per file.
+**Set here** copies a setting's value into the open config, where it wins; **Reset** there brings the included
+value back. **Edit file** opens the included file in your editor; **Open here** (Home) opens just that file, with
+only the pages and settings it has (a `keybinds.toml` shows only Keybinds) and a button back to the config that
+includes it. **Show all pages** / **Show all settings**, or the switch on Home, bring the rest back to add
+something new to the file. A save checks an included file on its own, so Umbriel
+refuses one that uses names another file defines (such as an effect preset): edit that one in your editor.
+
 ### Undo and redo
 
 Undo (Ctrl+Z or the save bar) steps back through unsaved edits, one action at a time (a dropped display

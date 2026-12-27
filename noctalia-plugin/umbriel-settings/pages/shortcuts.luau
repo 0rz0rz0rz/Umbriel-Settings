@@ -3,6 +3,7 @@
 -- their shortcuts with Umbriel; the keys here replace the ones they ask for. An empty key disables a shortcut.
 -- The applications and shortcut IDs Umbriel knows come from helper `global-shortcuts` (dropdowns; typing stays possible).
 local kit = require("../ui/kit.luau")
+local included = require("../ui/included.luau")
 local ops = require("../lib/shortcut_ops.luau")
 
 local M = {}
@@ -255,6 +256,7 @@ function M.render(ctx, route)
   end
   if #configured == 0 then table.insert(content, kit.muted("No application shortcuts are set.")) end
   for _, node in ipairs(newApplication(ctx, list, apps)) do table.insert(content, node) end
+  for _, node in ipairs(included.maps(ctx, EDITOR)) do table.insert(content, node) end
   return { header = header, content = content }
 end
 

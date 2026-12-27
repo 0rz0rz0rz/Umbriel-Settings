@@ -2,6 +2,7 @@
 -- Key/value maps: environment variables and named animation curves.
 local kit = require("../ui/kit.luau")
 local curves = require("../ui/curves.luau")
+local included = require("../ui/included.luau")
 
 local M = {}
 
@@ -219,6 +220,7 @@ local function editor(ctx, eid)
                onSubmit = function(text) draft.value = text; add() end }),
     ui.button({ text = "Add", glyph = "plus", variant = "outline", controlSize = "sm", onClick = add }),
   }))
+  for _, row in ipairs(included.maps(ctx, eid)) do table.insert(rows, row) end
   return rows
 end
 

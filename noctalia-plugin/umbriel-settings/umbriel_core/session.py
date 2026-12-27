@@ -12,10 +12,10 @@ import tomllib
 
 import tomlkit
 
-from . import community_shaders, cursor_download, entry_ops, keybinds, shortcuts, toolkit_settings, values
+from . import community_shaders, cursor_download, entry_ops, include_view, keybinds, shortcuts, toolkit_settings, values
 from .backups import create_backup_snapshot
 from .fields import TABS
-from .included import included_names
+from .included import names_of, read_includes
 from .layout import (
     BANNER_RE,
     add_entry_name_comments,
@@ -121,8 +121,11 @@ class ConfigSession:
         return values.field_default(field, field_schema_option(self.options, schema_path))
 
     def read(self):
-        """Return the whole config as plain JSON-friendly data."""
+        """Return the whole config as plain JSON-friendly data; `includes` holds what its include files set
+        (include_view.snapshot), which is only shown: every edit goes to the config itself."""
         text, doc, revision = self.load()
+        own = py(doc)
+        includes = read_includes(own, os.path.dirname(self.path), self.path)
         fields = {}
         for fid, (_, _, field) in PAGE_FIELDS.items():
             current = getp(doc, field.path)
@@ -171,7 +174,8 @@ class ConfigSession:
             "fields": fields,
             "editors": editors,
             "maps": maps,
-            "included": included_names(py(doc), os.path.dirname(os.path.abspath(self.path))),
+            "included": names_of(includes),
+            "includes": include_view.snapshot(includes, own, self.path, PAGE_FIELDS),
             "keybinds": {
                 "rows": [
                     {"key": key, "action": action, "opts": opts, "group": assignments.get(key, ""),

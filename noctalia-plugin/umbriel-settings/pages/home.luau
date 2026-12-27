@@ -3,6 +3,8 @@
 local kit = require("../ui/kit.luau")
 local search = require("../lib/search.luau")
 local fields = require("../ui/fields.luau")
+local included = require("../ui/included.luau")
+local part = require("../lib/part.luau")
 local format = require("../ui/format.luau")
 local shortcutOps = require("../lib/shortcut_ops.luau")
 
@@ -68,6 +70,8 @@ local function pageCard(ctx, name)
   local badges = {}
   if changed > 0 then table.insert(badges, kit.badge(changed .. " unsaved", "primary", "b-" .. name)) end
   local summary = countLabel(page.kind, customized)
+  local fromFiles = included.pageCount(store, page)
+  if summary and fromFiles > 0 then summary = summary .. " · " .. fromFiles .. " included" end
   return kit.rowCard({ key = "card-" .. name, gap = 12, align = "center", paddingH = 12, paddingV = 7, flexGrow = 1,
                        tooltip = page.help, onClick = function() ctx.openPage(name) end }, {
     ui.glyph({ name = page.glyph or "settings", size = kit.GLYPH.row, color = "primary" }),
@@ -85,7 +89,7 @@ local function results(ctx, query)
     ctx.loadSearchIndex()
     return { kit.empty("Preparing search…", "search") }
   end
-  local hits, cut = search.run(store, query)
+  local hits, cut = search.run(store, query, part.searchFilter(ctx))
   if #hits == 0 then return { kit.empty("Nothing matches “" .. query .. "”.", "search") } end
   local rows = {}
   for index, hit in ipairs(hits) do
@@ -99,6 +103,8 @@ local function results(ctx, query)
       local where = search.locate(store.meta, hit.id)
       local subtitle = where and (where.page .. (where.group and (" › " .. where.group) or "")) or field.path
       local value, set = store.value(hit.id)
+      local inherited = store.inherited(hit.id)
+      if inherited then value, set = inherited.value, true end
       local badges = {}
       if store.isChanged(hit.id) then table.insert(badges, kit.badge("unsaved", "primary", key .. "-c")) end
       if where and not where.editor and set then
@@ -137,7 +143,8 @@ local function customizedRows(ctx, limit, sections)
       local first = true
       for _, group in ipairs(page and page.groups or {}) do
         for _, fid in ipairs(group.fields) do
-          if store.isOverridden(fid) then
+          local inherited = store.inheritedDiffers(fid) and store.inherited(fid) or nil
+          if inherited or store.isOverridden(fid) then
             total = total + 1
             if shown < limit then
               shown = shown + 1
@@ -145,8 +152,10 @@ local function customizedRows(ctx, limit, sections)
               first = false
               local field = store.meta.fields[fid]
               local value = store.value(fid)
+              if inherited then value = inherited.value end
               local badges = { kit.badge(format.value(field, value), "secondary", "cv-" .. fid) }
               if store.isChanged(fid) then table.insert(badges, 1, kit.badge("unsaved", "primary", "cc-" .. fid)) end
+              if inherited then table.insert(badges, 1, kit.badge("Included", "secondary", "ci-" .. fid)) end
               local where = sections and group.title or (name .. " › " .. group.title)
               table.insert(rows, kit.navRow({ key = "cust-" .. fid, glyph = page.glyph, title = field.label,
                 subtitle = where .. (field.default ~= nil and ("  ·  default " .. format.value(field, field.default)) or ""),
@@ -207,6 +216,7 @@ local function footer(ctx)
   local store = ctx.store
   local path = store.state and store.state.path or ""
   local rows = { kit.section("Config file"), pathRow(ctx, path) }
+  for _, row in ipairs(included.files(ctx)) do table.insert(rows, row) end
   local tools = {
     ui.button({ text = "Customized", glyph = "adjustments-check", controlSize = "sm", variant = "outline",
                 tooltip = "Settings that differ from Umbriel's defaults",
@@ -273,13 +283,13 @@ local function dashboard(ctx, content)
   local store = ctx.store
   local path = store.state.path
   local pending = store.pendingCount()
-  table.insert(content, card("home-config", "Config file", "file-settings", {
-    editFileButton(ctx, path, "ghost"),
-  }, {
+  local config = {
     pathRow(ctx, path),
     kit.muted(pending > 0 and (kit.plural(pending, "unsaved change") .. " — review them with Ctrl+S.")
       or "No unsaved changes."),
-  }))
+  }
+  for _, row in ipairs(included.files(ctx)) do table.insert(config, row) end
+  table.insert(content, card("home-config", "Config file", "file-settings", { editFileButton(ctx, path, "ghost") }, config))
   local rows, shown, total = customizedRows(ctx, DASHBOARD_ROWS, false)
   if total == 0 then rows = { kit.muted("Every setting uses Umbriel's default.") } end
   table.insert(content, card("home-custom", "Customized settings", "adjustments-check",
@@ -325,7 +335,7 @@ function M.render(ctx)
     dashboard(ctx, content)
     return { header = header, content = content }
   else
-    for i, section in ipairs(store.meta.nav) do
+    for i, section in ipairs(part.nav(ctx)) do
       for _, node in ipairs(kit.groupHeading(section.title, nil, i == 1)) do table.insert(content, node) end
       local row = {}
       for _, name in ipairs(section.pages) do

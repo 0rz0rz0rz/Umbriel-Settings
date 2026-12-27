@@ -70,6 +70,15 @@ function M.value(fid)
   return base, base ~= nil
 end
 
+-- What an included file sets for a field the open config leaves alone ({ value, file, also }), else nil.
+function M.inherited(fid)
+  local includes = M.state and M.state.includes
+  local item = includes and includes.fields[fid]
+  if not item then return nil end
+  local _, set = M.value(fid)
+  return not set and item or nil
+end
+
 function M.isChanged(fid) return M.fieldChanges[fid] ~= nil end
 
 -- ------------------------------------------------------------------ history
@@ -151,13 +160,20 @@ function M.isOverridden(fid)
   return set and M.differs(field(fid), value)
 end
 
+-- An included value that differs from Umbriel's default.
+function M.inheritedDiffers(fid)
+  local item = M.inherited(fid)
+  return item ~= nil and M.differs(field(fid), item.value)
+end
+
 function M.groupCounts(fids)
-  local changed, overridden = 0, 0
+  local changed, overridden, included = 0, 0, 0
   for _, fid in ipairs(fids) do
     if M.fieldChanges[fid] then changed = changed + 1 end
     if M.isOverridden(fid) then overridden = overridden + 1 end
+    if M.inherited(fid) then included = included + 1 end
   end
-  return changed, overridden
+  return changed, overridden, included
 end
 
 -- ------------------------------------------------------------------ entries
