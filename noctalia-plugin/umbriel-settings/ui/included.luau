@@ -8,6 +8,9 @@ local part = require("../lib/part.luau")
 local M = {}
 
 M.CAP = 100  -- included shortcuts, entries or map rows drawn per list
+-- Longer lists of included curves start folded, like the built-in ones: a playing preview redraws the page each frame.
+M.FOLD = 20
+local CURVES = { beziers = true, springs = true }
 
 local function includes(ctx) return ctx.store.state and ctx.store.state.includes or nil end
 
@@ -123,10 +126,21 @@ end
 
 -- Included key/value rows (environment, curves) and application shortcuts of one map editor.
 function M.maps(ctx, eid)
-  local data = includes(ctx)
+  local view, data = ctx.view, includes(ctx)
+  local items = data and data.maps[eid] or {}
+  local foldKey = "inc-map-" .. eid .. "-fold"
+  local folds = CURVES[eid] and #items > M.FOLD
+  if folds and view.openCurveList ~= eid then
+    return { ui.row({ key = foldKey .. "-row", gap = 8, align = "center" }, {
+      kit.section("From included files  ·  " .. #items .. "  ·  read-only", foldKey .. ":text"),
+      ui.spacer({ flexGrow = 1 }),
+      ui.button({ key = foldKey, text = "Show", glyph = "chevron-down", variant = "ghost", controlSize = "sm",
+                  onClick = function() view.openCurveList = eid; ctx.render() end }),
+    }) }
+  end
   local own = {}
   for _, row in ipairs(ctx.store.mapRows(eid)) do own[row[1]] = true end
-  return byFile(ctx, "inc-map-" .. eid, data and data.maps[eid], function(item, index)
+  local rows = byFile(ctx, "inc-map-" .. eid, items, function(item, index)
     local key, text = "inc-map-" .. eid .. "-row-" .. index, item.value
     if type(text) == "table" then  -- an application's shortcuts: some may be set here, others not
       local parts = {}
@@ -136,6 +150,13 @@ function M.maps(ctx, eid)
     end
     return infoRow(key, item.name, text, own[item.name] and { replaced(key) } or nil)
   end)
+  if folds then
+    table.insert(rows, ui.row({ key = foldKey .. "-row" }, {
+      ui.button({ key = foldKey, text = "Hide", glyph = "chevron-up", variant = "ghost", controlSize = "sm",
+                  onClick = function() view.openCurveList = nil; ctx.render() end }),
+    }))
+  end
+  return rows
 end
 
 -- What an included entry sets, one line per setting.

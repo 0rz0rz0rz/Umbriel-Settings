@@ -1,6 +1,7 @@
 """The settings of a config's include files as plain JSON for the UI, which shows them read-only.
 
-`file` and `also` are 1-based positions in `files` (the UI is Lua).
+`file` and `also` are 1-based positions in `files` (the UI is Lua). Empty parts are left out: the UI keeps all of this
+in memory, and its garbage collector's pauses grow with the number of tables.
 """
 
 import json
@@ -31,21 +32,21 @@ def display_name(path, config_dir):
 
 
 def _from(node):
-    """{file, also}: the file that has the last word on a node, and the others that set parts of it."""
+    """{file[, also]}: the file that has the last word on a node, and the others that set parts of it."""
     files = origins(node)
     if not files:
         return None
-    return {"file": files[-1] + 1, "also": [file + 1 for file in files[:-1]]}
+    where = {"file": files[-1] + 1}
+    if len(files) > 1:
+        where["also"] = [file + 1 for file in files[:-1]]
+    return where
 
 
-def _entry(eid, name, table):
-    return {
-        "name": name, "label": "",
-        "values": {
-            path: shown for path, field in entry_ops.editor_fields(eid).items()
-            if (value := getp(table, field.path)) is not MISSING and (shown := _shown(field, value)) is not None
-        },
-    }
+def _entry(eid, table):
+    return {"values": {
+        path: shown for path, field in entry_ops.editor_fields(eid).items()
+        if (value := getp(table, field.path)) is not MISSING and (shown := _shown(field, value)) is not None
+    }}
 
 
 def _editor(tree, eid, spec, own):
@@ -55,10 +56,10 @@ def _editor(tree, eid, spec, own):
     if mode == "aot":
         if not isinstance(node, list) or getp(own, path) == []:  # an empty list in the config drops them all
             return []
-        return [_entry(eid, None, item.value) | {"file": item.file + 1, "also": []} for item in node]
+        return [_entry(eid, item.value) | {"file": item.file + 1} for item in node]
     if not isinstance(node, dict):
         return []
-    return [_entry(eid, str(name), plain(table)) | where for name, table in node.items()
+    return [_entry(eid, plain(table)) | {"name": str(name)} | where for name, table in node.items()
             if isinstance(table, dict) and (where := _from(table))]
 
 

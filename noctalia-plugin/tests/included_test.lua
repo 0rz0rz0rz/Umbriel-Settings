@@ -64,6 +64,17 @@ assert(byKey("inc-window_rule-row-1:details") and hasText("0.9"), "a click unfol
 assert(#store.entryItems("window_rule") == 0 and store.pendingCount() == 0)
 openPage("Environment")
 assert(hasText("INCLUDED_VAR") and hasText("yes"), H.fullScreen())
+-- a long list of included curves starts folded: a playing preview redraws the page every frame
+local springs = {}
+for i = 1, 21 do springs[i] = { name = "inc_spring_" .. i, value = "{ damping = 1.0, stiffness = 900 }", file = 2 } end
+store.state.includes.maps.springs = springs
+openPage("Animation curves")
+assert(not hasText("inc_spring_1") and shows("From included files  ·  21"), H.fullScreen())
+byKey("inc-map-springs-fold").props.onClick()
+assert(hasText("inc_spring_1") and hasText("inc_spring_21"), "Show unfolds it")
+byKey("inc-map-springs-fold").props.onClick()
+assert(not hasText("inc_spring_1"), "Hide folds it again")
+store.state.includes.maps.springs = {}
 
 -- ------------------------------------------------------------------ opening an included file and going back
 if layout == "panel" then H.goHome() else clickText("Home") end

@@ -106,21 +106,27 @@ optional.files = ["config/later.toml"]
             with self.subTest(layout=layout):
                 self.run_lua("included_test.lua", fixtures, "included ok", layout)
 
-    def test_callbacks_stay_within_cpu_budget_on_a_large_config(self):
-        lines = [f'BUDGET_VAR_{i} = "value {i}"' for i in range(100)]
-        text = CONFIG.replace('[environment]\n', '[environment]\n' + "\n".join(lines) + "\n")
-        text = text.replace('[keybinds]\n', '[keybinds]\n' + "".join(
-            f'"super+shift+alt+k{i}" = "spawn budget-command-{i}"\n' for i in range(400)))
+    @staticmethod
+    def large_config(part, parts):
+        """Every `parts`-th of the large config's settings, from number `part`, as TOML after CONFIG's own."""
+        def each(count):
+            return range(part, count, parts)
+        environment = "".join(f'BUDGET_VAR_{i} = "value {i}"\n' for i in each(100))
+        keybinds = "".join(f'"super+shift+alt+k{i}" = "spawn budget-command-{i}"\n' for i in each(400))
+        text = CONFIG if part == 0 else "[environment]\n[keybinds]\n"
+        text = text.replace("[environment]\n", "[environment]\n" + environment)
+        text = text.replace("[keybinds]\n", "[keybinds]\n" + keybinds)
         text += "".join(f'\n[[window_rule]]\nmatch = {{ app_id = "^budget-entry-{i}$" }}\nopacity = 0.9\n'
-                        for i in range(300))
-        text += "".join(f'\n[[workspace]]\nindex = {i + 1}\n' for i in range(60))
-        text += "".join(f'\n[output.BUDGET-{i}]\nscale = 1.0\n' for i in range(50))
-        text += "\n[animation.beziers]\n" + "".join(f"budget_b{i} = [0.3, 1.4, 0.6, 1.0]\n" for i in range(60))
+                        for i in each(300))
+        text += "".join(f'\n[[workspace]]\nindex = {i + 1}\n' for i in each(60))
+        text += "".join(f'\n[output.BUDGET-{i}]\nscale = 1.0\n' for i in each(50))
+        text += "\n[animation.beziers]\n" + "".join(f"budget_b{i} = [0.3, 1.4, 0.6, 1.0]\n" for i in each(60))
         text += "\n[animation.springs]\n" + "".join(
-            f"budget_s{i} = {{ damping = 0.4, stiffness = {100 + i * 10} }}\n" for i in range(60))
-        # and as much again from an include file
-        (self.config.parent / "more.toml").write_text(text)
-        fixtures = self.fixtures('include.files = ["more.toml"]\n' + text, saved=False)
+            f"budget_s{i} = {{ damping = 0.4, stiffness = {100 + i * 10} }}\n" for i in each(60))
+        return text
+
+    def check_budget(self, text):
+        fixtures = self.fixtures(text, saved=False)
         for layout in ("panel", "app"):  # the app also redraws its sidebar with every callback
             with self.subTest(layout=layout):
                 # CPU time on a shared runner is noisy: a real regression is slow in every run, noise is not
@@ -134,6 +140,13 @@ optional.files = ["config/later.toml"]
                 self.assertEqual(runs[-1].returncode, 0, "\n---\n".join(run.stdout + run.stderr for run in runs))
                 self.assertIn("budget ok", runs[-1].stdout)
                 self.assertRegex(runs[-1].stdout, rf"budget {layout}: \d+ callbacks, slowest")
+
+    def test_callbacks_stay_within_cpu_budget_on_a_large_config(self):
+        self.check_budget(self.large_config(0, 1))
+
+    def test_callbacks_stay_within_cpu_budget_on_a_large_split_config(self):  # as many settings, half of them included
+        (self.config.parent / "more.toml").write_text(self.large_config(1, 2))
+        self.check_budget('include.files = ["more.toml"]\n' + self.large_config(0, 2))
 
     def test_bar_shows_unsaved_count_and_toggles_panel(self):
         subprocess.run(["lua", str(PLUGIN_ROOT / "tests" / "bar_test.lua"), str(PLUGIN / "bar.luau")], check=True)

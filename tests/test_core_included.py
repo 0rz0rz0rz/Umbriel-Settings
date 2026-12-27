@@ -109,9 +109,9 @@ class SnapshotTests(IncludeTestCase):
         shown = state["includes"]
         self.assertEqual([f["name"] for f in shown["files"]], ["config/binds.toml", "config/look.toml"])
         self.assertEqual(shown["keybinds"], [
-            {"key": "Mod+Return", "action": "spawn kitty", "file": 1, "also": []},
-            {"key": "Mod+Q", "action": "window-close", "file": 1, "also": []}])
-        self.assertEqual(shown["fields"], {"input.cursor.size": {"value": 40, "file": 2, "also": []}})
+            {"key": "Mod+Return", "action": "spawn kitty", "file": 1},
+            {"key": "Mod+Q", "action": "window-close", "file": 1}])
+        self.assertEqual(shown["fields"], {"input.cursor.size": {"value": 40, "file": 2}})
         self.assertEqual(shown["editors"]["window_rule"][0]["values"], {"match.app_id": "mpv", "opacity": 0.9})
         self.assertEqual((shown["editors"]["output"][0]["name"], shown["editors"]["output"][0]["file"]), ("DP-1", 2))
         self.assertEqual(shown["maps"]["environment"][0]["value"], "wayland")
