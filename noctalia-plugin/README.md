@@ -10,7 +10,7 @@ running it from a checkout and developing it.
 
 | Item | Version |
 | --- | --- |
-| Plugin (same as the app) | `0.4.0` |
+| Plugin (same as the app) | `0.5.0` |
 | Made for Umbriel | `1.1.0` |
 | Needs Noctalia | `5.4.0` or newer (plugin API 43) |
 

@@ -17,7 +17,7 @@ runs and downloads.
 | --- | --- |
 | ID | `0rz0rz0rz/umbriel-settings` |
 | Entries | Bar widget: `settings`; panel: `main` |
-| Version | `0.4.0` |
+| Version | `0.5.0` |
 | Made for Umbriel | `1.1.0` |
 | Needs Noctalia | `5.4.0` or newer (plugin API 43) |
 
