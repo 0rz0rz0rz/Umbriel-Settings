@@ -3,12 +3,14 @@
 import contextlib
 import os
 import re
+import subprocess
 import sys
 import warnings
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 from PySide6.QtGui import QIcon, QPixmap
 
+from umbriel_core.launch import child_env
 from umbriel_core.paths import DESKTOP_ENTRY, LEGACY_DIR_NAME, atomic_write, write_text_file, xdg_data_home
 
 from . import APP_NAME
@@ -54,6 +56,20 @@ def kept_by_user(entry):
     return entry is not None and re.search(rf"^{KEEP_KEY}\s*=\s*true\s*$", entry, re.M) is not None
 
 
+def refresh_icon_cache(theme, icon_path):
+    """Bring an icon cache older than the icon up to date: GTK shows a broken picture for an icon it doesn't list.
+    No cache is made where there is none: it would go stale for other apps."""
+    cache = os.path.join(theme, "icon-theme.cache")
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        cached = os.stat(cache).st_mtime_ns
+        if cached >= os.stat(icon_path).st_mtime_ns:
+            return
+        if os.stat(theme).st_mtime_ns <= cached:
+            os.utime(theme)  # GTK ignores a cache older than its folder: enough where the tool is missing
+        subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", theme], stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=5, env=child_env())
+
+
 def install_desktop_icon(icon):
     """Install a matching per-user desktop entry for Wayland taskbar icon lookup (see `launch_command` and
     KEEP_KEY for when the entry is left as it is)."""
@@ -78,6 +94,7 @@ def install_desktop_icon(icon):
         unchanged = False
     if not unchanged:  # like the entry below: an unchanged icon is not rewritten on every start
         atomic_write(icon_path, bytes(png), 0o644)
+    refresh_icon_cache(os.path.join(data_home, "icons", "hicolor"), icon_path)
     exec_line = launch_command()
     desktop_entry = exec_line and (
         "[Desktop Entry]\n"

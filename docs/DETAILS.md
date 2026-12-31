@@ -413,7 +413,8 @@ another one, so GTK, Qt and X11 apps that draw their own cursor match Umbriel. R
 `layers`, `keyboard-layouts`, `global-shortcuts` and `focused-window` with `--json`, `fc-list : family` for the font lists, `subscribe` for live pages, `msg` for **Run
 now**), `gio launch`/your editor/`xdg-open` (also the cursor theme folder) on button press, and, for a display **Try**, a detached watcher
 (the system's `python3 -I -c <umbriel_core/trial.py>`) that ends when the Try is answered or about 30 seconds
-later, plus `notify-send` when it went back. Noctalia runs `python3 titlebar_apply.py` on palette changes while
+later, plus `notify-send` when it went back, and `gtk-update-icon-cache` when an icon cache in
+`$XDG_DATA_HOME/icons/hicolor` is older than the app's icon. Noctalia runs `python3 titlebar_apply.py` on palette changes while
 a title bar follows it. **Network**: only on request: the Effects page's community shaders from
 `raw.githubusercontent.com` (catalogue, previews, effect files; checked against the catalogue's SHA-256), and the
 Cursor themes page after **Browse**: `api.pling.com` (listing), `images.pling.com` (previews) and, on **Download**,

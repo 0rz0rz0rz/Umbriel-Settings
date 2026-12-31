@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -82,6 +84,38 @@ class AppIconTests(unittest.TestCase):
         self.assertIn("StartupWMClass=umbriel-settings\n", self.install(self.icon()))
         self.assertEqual(sorted(os.listdir(applications)), ["umbriel-settings.desktop"])
         self.assertEqual(sorted(os.listdir(icons)), ["umbriel-settings.png"])
+
+    def test_an_icon_cache_older_than_the_icon_is_refreshed(self):
+        theme = os.path.join(self.tempdir.name, "icons", "hicolor")
+        cache = os.path.join(theme, "icon-theme.cache")
+        icon = self.icon()
+        with patch.object(appicon.subprocess, "run") as run:
+            self.install(icon)
+            run.assert_not_called()  # no cache: none is made
+            with open(cache, "wb"):
+                pass
+            self.install(icon)
+            run.assert_not_called()  # a cache newer than the icon
+            for path in (cache, theme):
+                os.utime(path, (1, 1))
+            self.install(icon)
+            self.assertEqual(run.call_args.args[0], ["gtk-update-icon-cache", "-q", "-f", "-t", theme])
+            self.assertGreater(os.stat(theme).st_mtime, 1)
+            run.side_effect = FileNotFoundError
+            self.assertIsNotNone(self.install(icon))  # without the tool the entry is still written
+
+    @unittest.skipUnless(shutil.which("gtk-update-icon-cache"), "needs gtk-update-icon-cache")
+    def test_the_refreshed_icon_cache_lists_the_icon(self):
+        theme = os.path.join(self.tempdir.name, "icons", "hicolor")
+        cache = os.path.join(theme, "icon-theme.cache")
+        os.makedirs(os.path.join(theme, "128x128", "apps"))
+        shutil.copy(os.path.join(os.path.dirname(appicon.__file__), "assets", "icon.png"),
+                    os.path.join(theme, "128x128", "apps", "another-app.png"))
+        subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", theme], check=True)
+        os.utime(cache, (1, 1))
+        self.install(self.icon())
+        with open(cache, "rb") as handle:
+            self.assertIn(b"umbriel-settings", handle.read())
 
     def test_appimage_desktop_entry_runs_the_appimage_with_quoting(self):
         entry = self.install(self.icon(), APPIMAGE='/opt/My "Apps"/100%.AppImage')

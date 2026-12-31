@@ -63,8 +63,8 @@ The `umbriel` command is optional: with it the app shows defaults and ranges and
 
 **AppImage** (bundles Python and every library): download it from the
 [releases](https://github.com/0rz0rz0rz/Umbriel-Settings/releases), then `chmod +x Umbriel-Settings-*.AppImage`
-and run it. A display **Try** (its automatic rollback) and title bars that follow Noctalia also need the system's
-`python3`.
+and run it. It adds itself to the menu, so keep the file where it is. A display **Try** (its automatic rollback)
+and title bars that follow Noctalia also need the system's `python3`.
 
 **From source** (Python 3.11+, PySide6 with QtWebEngine, tomlkit, lupa):
 
@@ -95,6 +95,27 @@ Then add the **Umbriel Settings** widget to a bar (Settings → Bar). The plugin
 `~/.config/umbriel/config.toml`. Options: `--config PATH`, `--no-validate`, `--no-rebuild`, `--check-schema`,
 `--version`. Keys: Ctrl+F search, Ctrl+S review/save, Ctrl+Z undo, Ctrl+Y redo, Alt+Left back, Esc clear/back.
 Only one window runs at a time.
+
+## Uninstall
+
+If title bars follow Noctalia, switch that off in the app first.
+
+The app adds itself to the menu when it starts. To take it out again, close it and run:
+
+```sh
+rm -f ~/.local/share/applications/umbriel-settings.desktop
+rm -f ~/.local/share/icons/hicolor/128x128/apps/umbriel-settings.png
+```
+
+Then delete the AppImage or the source folder. Your Umbriel config stays as it is; its backups are in
+`~/.local/share/umbriel-settings/`, so keep that folder if you may need them.
+
+The plugin is separate: take the widget off your bar and run:
+
+```sh
+noctalia msg plugins disable 0rz0rz0rz/umbriel-settings
+noctalia msg plugins source remove umbriel-settings
+```
 
 ## Versions
 
