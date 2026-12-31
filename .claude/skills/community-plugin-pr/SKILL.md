@@ -13,7 +13,7 @@ the changed features in the live panel (Noctalia from the checkout, `noctalia-pl
 Upstream: one folder `umbriel-settings/` (= id suffix) at the repo root, one plugin per PR against `main`,
 never commit `catalog.toml`, ≤ 200 files, `version` bumped on every change (here: only with a release, see
 `build-appimage`), `thumbnail.webp` regenerated only after visible changes. Fork clone:
-`~/Applications/community-plugins` (`gh repo fork noctalia-dev/community-plugins --clone=false`, then clone).
+`~/Applications/Noctalia Apps/community-plugins` (`gh repo fork noctalia-dev/community-plugins --clone=false`, then clone).
 
 ## Copy
 
@@ -21,9 +21,9 @@ Always from git (leaves out the ignored `__pycache__/`), never from the working 
 unchanged (`app.luau`, `lib/titlebar.luau`, `ui/sidebar.luau` are app-only; `umbriel_core/` is the synced copy):
 
 ```sh
-cd ~/Applications/community-plugins && git switch main && git pull && git switch -c <branch>
+cd ~/Applications/"Noctalia Apps"/community-plugins && git switch main && git pull && git switch -c <branch>
 rm -rf umbriel-settings && mkdir umbriel-settings
-git -C ~/Applications/Umbriel-Settings archive HEAD noctalia-plugin/umbriel-settings \
+git -C ~/Applications/"Noctalia Apps"/Umbriel-Settings archive HEAD noctalia-plugin/umbriel-settings \
   | tar -x --strip-components=2 -C umbriel-settings
 git status --short   # only umbriel-settings/ changed
 ```
@@ -36,8 +36,8 @@ The SHA is the one upstream's `.github/workflows/validate-plugins.yml` pins (als
 ```sh
 python -m venv <scratchpad>/v && <scratchpad>/v/bin/pip install langdetect
 curl -o <scratchpad>/validate-plugins.py https://raw.githubusercontent.com/noctalia-dev/official-plugins/<sha>/.github/actions/validate-plugins/validate-plugins.py
-<scratchpad>/v/bin/python -I <scratchpad>/validate-plugins.py --profile community --root ~/Applications/community-plugins
-noctalia plugins lint ~/Applications/community-plugins/umbriel-settings
+<scratchpad>/v/bin/python -I <scratchpad>/validate-plugins.py --profile community --root ~/Applications/"Noctalia Apps"/community-plugins
+noctalia plugins lint ~/Applications/"Noctalia Apps"/community-plugins/umbriel-settings
 ```
 
 ## PR
