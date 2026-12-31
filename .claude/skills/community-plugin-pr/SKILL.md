@@ -13,7 +13,7 @@ the changed features in the live panel (Noctalia from the checkout, `noctalia-pl
 Upstream: one folder `umbriel-settings/` (= id suffix) at the repo root, one plugin per PR against `main`,
 never commit `catalog.toml`, ≤ 200 files, `version` bumped on every change (here: only with a release, see
 `build-appimage`), `thumbnail.webp` regenerated only after visible changes. Fork clone:
-`~/Applications/Noctalia Apps/community-plugins` (`gh repo fork noctalia-dev/community-plugins --clone=false`, then clone).
+`~/Applications/Noctalia Apps/Community Plugins` (`gh repo fork noctalia-dev/community-plugins --clone=false`, then clone).
 
 ## Copy
 
