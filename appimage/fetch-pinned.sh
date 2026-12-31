@@ -4,7 +4,7 @@
 #   appimage/fetch-pinned.sh <work-dir> [arch]      default arch: uname -m
 #
 # Leaves in <work-dir>: venv/ (python-appimage), wheels/ (the app's packages), base/<release file name> (Python;
-# python-appimage reads its version from that name) and appimagetool.AppImage. Any mismatch stops with an
+# python-appimage reads its version from that name), appimagetool.AppImage and runtime. Any mismatch stops with an
 # error; regenerate pins with tools/update_appimage_pins.py.
 set -euo pipefail
 
@@ -15,7 +15,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/pins.sh"
 
 pin() { local name="$1_$arch"; printf '%s' "${!name:-}"; }
-for kind in BASE_IMAGE APPIMAGETOOL; do
+for kind in BASE_IMAGE APPIMAGETOOL RUNTIME; do
     [ -n "$(pin "${kind}_URL")" ] || { echo "No pinned ${kind,,} for $arch in appimage/pins.sh" >&2; exit 1; }
 done
 
@@ -34,6 +34,7 @@ base_image="$work/base/${base_url##*/}"
 mkdir -p "$work/base"
 fetch "$base_url" "$(pin BASE_IMAGE_SHA256)" "$base_image"
 fetch "$(pin APPIMAGETOOL_URL)" "$(pin APPIMAGETOOL_SHA256)" "$work/appimagetool.AppImage"
+fetch "$(pin RUNTIME_URL)" "$(pin RUNTIME_SHA256)" "$work/runtime"
 chmod +x "$base_image" "$work/appimagetool.AppImage"
 
 # Wheels for the bundled Python and this machine type; the build installs only from this folder.

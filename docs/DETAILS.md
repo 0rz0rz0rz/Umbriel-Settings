@@ -298,7 +298,9 @@ config given on the command line, unless the current one has unsaved changes.
 **AppImage build**: `appimage/build-appimage.sh` writes `dist/Umbriel-Settings-<version>-<arch>.AppImage`
 (needs network, `python3` with `venv`, `curl`, `sha256sum`, `readelf` from binutils, and FUSE or `APPIMAGE_EXTRACT_AND_RUN=1`). Every
 download is checked against the SHA-256 checksums in `appimage/` (`*.lock`, `pins.sh`) before use; after changing
-`python/requirements.txt`, regenerate them with `python tools/update_appimage_pins.py`. The desktop entry points
+`python/requirements.txt`, regenerate them with `python tools/update_appimage_pins.py`, then the license texts
+in `appimage/licenses/` with `python tools/collect_licenses.py`. Parts of Qt and Python that exist only under the GPL are
+left out, and the build stops if one of them is back. The desktop entry points
 at the AppImage, so keep it at a stable path.
 
 **Upgrading from `umbriel-config-gui`** (the old name): data moves to `$XDG_DATA_HOME/umbriel-settings`

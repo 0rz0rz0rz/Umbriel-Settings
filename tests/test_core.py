@@ -82,6 +82,11 @@ class CoreIsolationTests(unittest.TestCase):
         self.assertLessEqual(wanted, locked, "Run tools/update_appimage_pins.py.")
         self.assertNotRegex(text, r"(?m)^\S+==\S+$", "every locked package has hashes")
 
+    def test_appimage_licenses_match_the_bundled_versions(self):
+        """The AppImage must carry the license texts of exactly what it bundles."""
+        check = subprocess.run([os.path.join(ROOT, "appimage", "check-licenses.sh")], capture_output=True, text=True)
+        self.assertEqual(check.returncode, 0, check.stderr)
+
     def test_appimage_bundles_every_module_the_helper_imports(self):
         """The build's own lines stage the shared UI; the app must import the helper from that copy alone."""
         with open(os.path.join(ROOT, "appimage", "build-appimage.sh"), encoding="utf-8") as handle:

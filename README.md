@@ -100,12 +100,12 @@ Only one window runs at a time.
 
 | Item | Version |
 | --- | --- |
-| Umbriel Settings (app, AppImage and Noctalia plugin) | `0.5.0` |
+| Umbriel Settings (app, AppImage and Noctalia plugin) | `0.5.1` |
 | Made for Umbriel | `1.1.0` |
 | Needs Noctalia (plugin only) | `5.4.0` or newer (plugin API 43) |
-| Latest release | `0.5.0` |
+| Latest release | `0.5.1` |
 
-The version is shared by the app, the AppImage, the plugin and the git tag (`v0.5.0`). A fix raises PATCH; new
+The version is shared by the app, the AppImage, the plugin and the git tag (`v0.5.1`). A fix raises PATCH; new
 features, a new Umbriel version or a newer plugin API raise MINOR. **About** shows the targets. Releases up to
 `0.1.0-006` were named `<Umbriel version>-<build>`, all for Umbriel 0.1.0.
 
@@ -116,7 +116,9 @@ Layout, checks (`python tools/check.py`) and every file the app writes or proces
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The AppImage also contains software by others under their own licenses, above all **Qt, Qt
+WebEngine and PySide6 under the LGPL 3**: [THIRD-PARTY.md](appimage/licenses/THIRD-PARTY.md) lists every part with its
+license and source code.
 
 > **Disclaimer:** This project was created entirely by AI.
 

@@ -96,7 +96,7 @@ CHECKS = {
     "lint": [
         ("ruff", ["ruff", "check", "--quiet", "."], None),
         ("shellcheck", ["shellcheck", "-x", "appimage/build-appimage.sh", "appimage/fetch-pinned.sh",
-                        "appimage/recipe/entrypoint.sh"], None),
+                        "appimage/check-licenses.sh", "appimage/recipe/entrypoint.sh"], None),
     ],
 }
 

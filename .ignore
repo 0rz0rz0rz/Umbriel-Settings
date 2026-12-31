@@ -10,3 +10,5 @@ noctalia-plugin/umbriel-settings/screenshot-curves.webp
 python/umbriel_settings/assets/*.png
 # Hash lockfiles (pins: appimage/pins.sh, python/requirements.txt).
 appimage/*.lock
+# Collected license texts (tools/collect_licenses.py).
+appimage/licenses/*.txt

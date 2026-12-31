@@ -3,8 +3,8 @@
 #
 #   appimage/build-appimage.sh
 #
-# Needs network access. Every download (python-appimage, the Python base image, appimagetool and the wheels
-# from python/requirements.txt with their dependencies) is checked against appimage/pins.sh and the *.lock
+# Needs network access. Every download (python-appimage, the Python base image, appimagetool, the AppImage
+# runtime and the wheels from python/requirements.txt with their dependencies) is checked against appimage/pins.sh and the *.lock
 # files first (fetch-pinned.sh); the AppImage's pip then installs only from those verified wheels.
 # Python version, tool versions and checksums: tools/update_appimage_pins.py.
 set -euo pipefail
@@ -49,9 +49,10 @@ find "$work/extra" -name __pycache__ -type d -prune -exec rm -rf {} +
 
 appdir="$(find "$work" -maxdepth 1 -mindepth 1 -type d -name '*-'"$arch" | head -n 1)"
 [ -n "$appdir" ] || { echo "AppDir was not produced" >&2; exit 1; }
+# The app's license, the list of bundled parts and their license texts.
 license_dir="$appdir/usr/share/licenses/Umbriel-Settings"
 mkdir -p "$license_dir"
-cp "$root/LICENSE" "$license_dir/LICENSE"
+cp "$root/LICENSE" "$here"/licenses/* "$license_dir/"
 chmod -R a+rX "$appdir"
 
 # The app uses QtCore/Gui/Widgets plus QtWebEngine (with QtWebChannel/QtNetwork) for its UI.
@@ -81,7 +82,7 @@ find "$pyside/Qt/translations" -mindepth 1 -maxdepth 1 ! -name 'qtwebengine_loca
 # The UI is English and has no browser chrome: one WebEngine locale is enough, and DevTools is unused.
 find "$pyside/Qt/translations/qtwebengine_locales" -type f ! -name 'en-US.pak' -delete
 rm -f "$pyside/Qt/resources/qtwebengine_devtools_resources.pak"
-rm -rf "$pyside/Qt/qml" "$pyside/Qt/metatypes" "$pyside/include" "$pyside/glue" "$pyside/doc" \
+rm -rf "$pyside/Qt/qml" "$pyside/Qt/metatypes" "$pyside/typesystems" "$pyside/include" "$pyside/glue" "$pyside/doc" \
     "$pyside"/Qt/plugins/{designer,multimedia,qmltooling,sceneparsers,assetimporters,geometryloaders,renderers,renderplugins,sqldrivers,sensors,geoservices,webview,texttospeech,canbus,scxmldatamodel}
 for tool in assistant balsam balsamui designer linguist lrelease lupdate qmlformat qmllint qmlls qsb \
     uic rcc deploy; do rm -rf "${pyside:?}/$tool"; done
@@ -110,6 +111,27 @@ for name in pip build pyproject_hooks certifi; do
     rm -rf "${stdlib:?}/site-packages/$name" "${stdlib:?}/site-packages/$name"-*.dist-info
 done
 
+# Qt modules that exist only under the GPL (https://doc.qt.io/qt-6/licensing.html) and Qt's own tools. The app is
+# MIT and uses none of them.
+gpl_qt='CanvasPainter|Coap|Graphs|Grpc|Protobuf|HttpServer|Lottie|Bodymovin|Mqtt|NetworkAuth|QmlCompiler|Quick3D|QuickTimeline|VirtualKeyboard|WaylandCompositor|WaylandEglCompositor'
+find "$pyside/Qt/lib" -maxdepth 1 -regextype posix-extended -regex ".*/libQt6($gpl_qt).*" -delete
+find "$pyside/Qt/libexec" -type f ! -name QtWebEngineProcess -delete
+find "$appdir/opt" "$appdir/usr/bin" -path '*/bin/*' ! -type d ! -name 'python3*' -delete
+# The same for the Python base image: readline and gdbm are GPL. The terminal, NIS and crypt modules bring more
+# libraries that the app does not need.
+find "$stdlib/lib-dynload" \( -name 'readline.*' -o -name '_gdbm.*' -o -name '_dbm.*' -o -name '_curses*' \
+    -o -name 'nis.*' -o -name '_crypt.*' \) -delete
+find "$appdir/usr/lib" -maxdepth 1 \( -name 'libreadline*' -o -name 'libgdbm*' -o -name 'libncurses*' -o -name 'libpanel*' \
+    -o -name 'libtinfo*' -o -name 'libnsl*' -o -name 'libcrypt.so*' -o -name 'libXft*' -o -name 'libXrender*' \) -delete
+rm -rf "$appdir/usr/share/tcltk"
+# lupa ships seven Lua engines; umbriel_settings/host/runtime.py uses Lua 5.4.
+find "$stdlib/site-packages/lupa" -name 'lua*.so' ! -name 'lua54.*' -delete
+
+# Stop if a GPL-only part is back, for example after an update, or if a bundled version has no license texts.
+gpl="$(find "$appdir" -regextype posix-extended -regex ".*/(libQt6($gpl_qt)|libreadline|libgdbm|readline\.|_gdbm|bin/pyside6-|libexec/uic|libexec/rcc)[^/]*")"
+[ -z "$gpl" ] || { echo "GPL-only parts in the AppImage:" >&2; echo "$gpl" >&2; exit 1; }
+"$here/check-licenses.sh"
+
 # Fail the build rather than ship a Qt library or plugin whose dependency was pruned above.
 command -v readelf >/dev/null || { echo "readelf (binutils) is required" >&2; exit 1; }
 missing="$(find "$pyside" -type f \( -name '*.so' -o -name '*.so.*' -o -name QtWebEngineProcess \) -print0 \
@@ -127,7 +149,7 @@ mkdir -p "$dist"
 output="$dist/Umbriel-Settings-$version-$arch.AppImage"
 # zstd 22 costs no start time; block size does (FUSE decompresses whole blocks on every launch).
 # Measured: 128K 145 MB/0.70 s, 256K 140 MB/0.76 s, 512K 137 MB/0.92 s, 1M 133 MB/1.13 s.
-ARCH="$arch" "$appimagetool" --no-appstream --comp zstd \
+ARCH="$arch" "$appimagetool" --runtime-file "$work/runtime" --no-appstream --comp zstd \
     --mksquashfs-opt -Xcompression-level --mksquashfs-opt 22 \
     --mksquashfs-opt -b --mksquashfs-opt 256K "$appdir" "$output"
 chmod +x "$output"
