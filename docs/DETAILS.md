@@ -375,6 +375,9 @@ Noctalia may remove the plugin before it runs, so disable it first). Deleting th
 **User folders** are stored in `$XDG_CONFIG_HOME/user-dirs.dirs`, **default apps** in the
 `[Default Applications]` section of `$XDG_CONFIG_HOME/mimeapps.list` (custom desktop-file IDs work too).
 Other entries and comments are kept. Folders are recorded, not created or moved.
+*Audio player* and *Video player* also set less common formats (Vorbis, Opus, M4A, AAC, WMA, AIFF; MOV, AVI, MPEG,
+WMV, FLV, 3GP, TS). A format saved for another app stays there if the chosen app doesn't list it, and is shown under
+*Other file types*, where each can be set by itself. Until all of them agree, the role says that the apps differ.
 
 **Icon theme** (Umbriel has no icon setting; apps take theirs from their toolkit) lists the installed icon
 themes with six of their icons. Saving writes the pick into GNOME settings (`gsettings`, when installed) and

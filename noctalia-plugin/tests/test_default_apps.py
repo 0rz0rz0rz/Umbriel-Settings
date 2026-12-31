@@ -35,6 +35,60 @@ class DefaultAppsPluginTests(DesktopTestCase):
         self.assertEqual([path.read_text() for path in backups], [original])
         self.assertEqual(saved, {"revision": self.read()["revision"]}, "a save only returns the new revision")
 
+    def app(self, name, mimes=""):
+        appdir = self.root / "data" / "applications"
+        appdir.mkdir(parents=True, exist_ok=True)
+        (appdir / f"{name}.desktop").write_text(f"[Desktop Entry]\nName={name}\nExec={name}\nMimeType={mimes}\n")
+
+    def first(self):
+        """{MIME type: first app} as saved."""
+        lines = self.path.read_text().split("[Default Applications]\n")[1].split("[")[0].splitlines()
+        return {mime: apps.split(";")[0] for mime, apps in (line.split("=") for line in lines if "=" in line)}
+
+    def test_a_player_gets_all_common_formats(self):
+        self.app("player", "audio/mpeg;audio/x-m4a;audio/ogg;")
+        self.path.parent.mkdir()
+        base = "".join(f"{mime}=player.desktop;\n" for mime in ("audio/mpeg", "audio/ogg", "audio/flac", "audio/wav"))
+        self.path.write_text("[Default Applications]\n" + base + "audio/mp4=old.desktop;\n"
+                             "audio/x-opus+ogg=old.desktop;\naudio/aac=other.desktop;\n"
+                             "[Added Associations]\naudio/aac=kept.desktop;\n")
+        loaded = self.read()
+        self.assertEqual(loaded["roles"]["Audio player"], "<multiple>")
+        self.assertEqual(loaded["mimes"], {"audio/mp4": "old.desktop", "audio/x-opus+ogg": "old.desktop",
+                                           "audio/aac": "other.desktop"})
+        self.save(loaded["revision"], [{"kind": "role", "key": "Audio player", "value": "player.desktop"}])
+        first = self.first()
+        for mime in ("audio/mpeg", "audio/x-vorbis+ogg", "audio/x-opus+ogg", "audio/mp4", "audio/x-ms-wma",
+                     "audio/x-aiff"):
+            self.assertEqual(first[mime], "player.desktop", mime)
+        self.assertEqual(first["audio/aac"], "other.desktop", "saved for another app, and the player doesn't list it")
+        self.assertIn("audio/mp4=player.desktop;old.desktop;", self.path.read_text())
+        self.assertIn("[Added Associations]\naudio/aac=kept.desktop;", self.path.read_text())
+        self.assertNotIn("video/mpeg", first)
+        loaded = self.read()
+        self.assertEqual(loaded["roles"]["Audio player"], "player.desktop")
+        self.assertEqual(loaded["mimes"], {"audio/aac": "other.desktop"}, "what follows the role isn't listed again")
+
+    def test_one_format_can_differ_from_its_player_and_clearing_takes_the_rest_along(self):
+        self.app("player")
+        self.save(self.read()["revision"], [
+            {"kind": "role", "key": "Video player", "value": "player.desktop"},
+            {"kind": "mime", "key": "video/quicktime", "value": "other.desktop"},
+        ])
+        first = self.first()
+        self.assertEqual((first["video/quicktime"], first["video/x-msvideo"], first["video/vnd.avi"]),
+                         ("other.desktop", "player.desktop", "player.desktop"))
+        loaded = self.read()
+        self.assertEqual(loaded["roles"]["Video player"], "player.desktop")
+        self.assertEqual(loaded["mimes"], {"video/quicktime": "other.desktop"})
+        self.save(loaded["revision"], [{"kind": "role", "key": "Video player", "value": ""}])
+        self.assertEqual(self.first(), {"video/quicktime": "other.desktop"})
+
+    def test_an_app_that_is_not_installed_can_be_a_player(self):
+        self.save(self.read()["revision"], [{"kind": "role", "key": "Audio player", "value": "custom.desktop"}])
+        self.assertEqual(self.first()["audio/aac"], "custom.desktop")
+        self.assertEqual(self.read()["roles"]["Audio player"], "custom.desktop")
+
     def test_file_types_list_their_extensions(self):
         self.path.parent.mkdir()
         self.path.write_text("[Default Applications]\napplication/json=viewer.desktop;\n"

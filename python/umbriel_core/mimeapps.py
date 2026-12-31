@@ -19,6 +19,30 @@ ROLES = {
     "Audio player": ["audio/mpeg", "audio/ogg", "audio/flac", "audio/wav"],
     "Video player": ["video/mp4", "video/webm", "video/x-matroska", "video/ogg"],
 }
+# Further formats a role sets too, each with other names that apps list for it. Many of them have no saved default: the
+# system picks an app then, so they would not follow the role. They can still be set one by one.
+MORE = {
+    "Audio player": {
+        "audio/x-vorbis+ogg": ("audio/ogg", "audio/vorbis", "audio/x-vorbis"),  # what .ogg files are detected as
+        "audio/x-opus+ogg": ("audio/ogg", "audio/opus"),
+        "audio/x-flac+ogg": ("audio/ogg", "audio/x-oggflac"),
+        "audio/mp4": ("audio/x-m4a", "audio/m4a"),
+        "audio/aac": ("audio/x-aac",),
+        "audio/x-ms-wma": ("audio/wma",),
+        "audio/x-aiff": ("audio/aiff",),
+    },
+    "Video player": {
+        "video/quicktime": (),
+        "video/vnd.avi": ("video/x-msvideo", "video/avi"),
+        "video/x-msvideo": ("video/vnd.avi", "video/avi"),  # the older name
+        "video/mpeg": ("video/x-mpeg",),
+        "video/x-ms-wmv": (),
+        "video/x-flv": ("video/flv",),
+        "video/3gpp": (),
+        "video/3gpp2": (),
+        "video/mp2t": (),
+    },
+}
 ROLE_MIMES = {mime for mimes in ROLES.values() for mime in mimes}
 HEADER = re.compile(r"^\s*\[([^\]]+)\]\s*(?:[#;].*)?$")
 ENTRY = re.compile(r"^\s*([^#;=\s][^=]*?)\s*=\s*(.*?)\s*$")
@@ -186,13 +210,34 @@ def installed_apps():
     return sorted(apps, key=lambda app: (app["name"].casefold(), app["id"].casefold()))
 
 
+def listed_mimes(app_id):
+    """The MIME types an installed app says it opens."""
+    path = app_path(app_id) if app_id else None
+    entry = desktop_entry(path, {"mimetype"}) if path else None
+    return {item.strip() for item in (entry or {}).get("mimetype", "").split(";") if item.strip()}
+
+
+def more_mimes(role, app, saved):
+    """The further types of a role that follow `app`: all but those saved for another app that `app` doesn't list."""
+    more = MORE.get(role, {})
+    listed = listed_mimes(app) if more else set()
+    return [mime for mime, names in more.items()
+            if saved.get(mime, "") in ("", app) or listed & {mime, *names}]
+
+
 def snapshot(text, revision, apps):
     current = defaults(text)
-    roles = {}
+    saved = {mime: values[0] for mime, values in current.items() if values}
+    roles, followed = {}, set()
     for role, mimes in ROLES.items():
-        values = [current.get(mime, [""])[0] if current.get(mime) else "" for mime in mimes]
-        roles[role] = values[0] if all(value == values[0] for value in values) else "<multiple>"
-    others = {mime: values[0] if values else "" for mime, values in current.items() if mime not in ROLE_MIMES}
+        values = {saved.get(mime, "") for mime in mimes}
+        app = values.pop() if len(values) == 1 else "<multiple>"
+        if app and app != "<multiple>":
+            followed.update(mime for mime in MORE.get(role, {}) if saved.get(mime) == app)
+            if any(saved.get(mime) != app for mime in more_mimes(role, app, saved)):
+                app = "<multiple>"
+        roles[role] = app
+    others = {mime: saved.get(mime, "") for mime in current if mime not in ROLE_MIMES and mime not in followed}
     return {"revision": revision, "roles": roles, "mimes": others, "apps": apps,
             "extensions": {mime: mime_extensions(mime) for mime in others},
             "role_mimes": sorted(ROLE_MIMES)}
@@ -201,6 +246,24 @@ def snapshot(text, revision, apps):
 def mime_extensions(mime):
     """Known extensions of a MIME type as one string ('.docx .dotx'), so file types can be found by extension."""
     return " ".join(sorted(set(mimetypes.guess_all_extensions(mime, strict=False))))
+
+
+def add_more(text, changes, updates):
+    """`updates` plus the further types of the changed roles. A type changed by itself keeps that choice."""
+    saved = {mime: values[0] for mime, values in defaults(text).items() if values}
+    result = dict(updates)
+    for change in changes:
+        role, app = change["key"], change["value"]
+        if change["kind"] != "role" or role not in MORE:
+            continue
+        if app:
+            mimes = more_mimes(role, app, saved)
+        else:  # cleared: only what followed the role
+            before = {saved[mime] for mime in ROLES[role] if mime in saved}
+            mimes = [mime for mime in MORE[role] if saved.get(mime) in before]
+        for mime in mimes:
+            result.setdefault(mime, app)
+    return result
 
 
 def validate_changes(changes):
@@ -279,8 +342,8 @@ def update_text(text, updates):
 def save(path, backup_dir, expected_revision, changes):
     """Write the changes and return the new revision; the UI re-reads the file afterwards."""
     updates = validate_changes(changes)
-    return replace_checked(path, backup_dir, expected_revision, lambda text: update_text(text, updates),
-                           "Default applications")
+    return replace_checked(path, backup_dir, expected_revision,
+                           lambda text: update_text(text, add_more(text, changes, updates)), "Default applications")
 
 
 def extension_mime(extension):
